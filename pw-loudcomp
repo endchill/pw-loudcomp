@@ -1027,7 +1027,7 @@ function _clean_up() {
     _disconnect_nodes
 
 
-    [[ -d "$runtime_dirpath" ]] && rm -f "$runtime_dirpath"/!(state.sock|socket_pid) 2>/dev/null || :
+    [[ -d "$runtime_dirpath" ]] && rm "$runtime_dirpath"/!(state.sock|socket_pid) 2>/dev/null || :
 }
 
 
@@ -1053,7 +1053,7 @@ function _start_daemon() {
     [[ ! -f "$data_dirpath/loudcomp_node.conf"    ]] && _create_loudcomp_node_config "$data_dirpath/loudcomp_node.conf" "$loudcomp_node_description"
 
 
-    [[ -d "$runtime_dirpath" ]] && rm -f "$runtime_dirpath"/!(state.sock|socket_pid) 2>/dev/null || :
+    [[ -d "$runtime_dirpath" ]] && rm "$runtime_dirpath"/!(state.sock|socket_pid) 2>/dev/null || :
     printf '%d\n' "$main_pid" > "$runtime_dirpath/$name.lock"
 
 
