@@ -62,7 +62,7 @@ function _help() {
 
     printf '%s\n' \
         "${BOLD}${RED}Usage:${RESET}" \
-        "    ${GREEN}${name} ${YELLOW}<command> [args]${RESET}" \
+        "    ${GREEN}${name} ${YELLOW}[options] <command> [args]${RESET}" \
         "" \
         "${BOLD}${RED}Commands:${RESET}" \
         "    ${GREEN}start-daemon${RESET}                    Starts the daemon" \
@@ -1427,7 +1427,7 @@ function _main() {
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 if [[ -t 0 ]] && [[ "${is_systemd_used:-}" == true ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
                     systemctl --user stop pw-loudcompd.service
-                    _print_message "stdout" "daemon has been stopped via systemd socket"
+                    _print_message "stdout" "daemon has been stopped via systemd service"
                     return 0
                 else
                     coproc inotifywait { exec inotifywait -q -m -e delete "$runtime_dirpath"; }
