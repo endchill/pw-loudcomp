@@ -110,7 +110,7 @@ function _print_message() {
 
 # _print_log {info|warn|error} <log_message>
 function _print_log() {
-    local file_descriptor log_level_color stream_type message
+    local file_descriptor log_level_color message
     local log_level="$1" message="$2"
 
     case "$log_level" in
