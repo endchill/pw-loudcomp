@@ -146,15 +146,16 @@ function _source() {
     local -n _variables="$2" _defaults="$3"
 
     # shellcheck disable=SC2016
-    if /usr/bin/env bash -eu -c '. "$1"' _ "$filepath" &>/dev/null; then
+    if "$BASH" -eu -c '. "$1"' _ "$filepath" &>/dev/null; then
         # shellcheck disable=SC1090
         . "$filepath"
-        for variable in "${!_variables[@]}"; do
-            is_valid_data_type=false
-            value="${!variable}"
-            data_type="${_variables[$variable]}"
 
-            if [[ -n "$variable" ]]; then
+        for variable in "${!_variables[@]}"; do
+            if [[ -v "$variable" ]]; then
+                is_valid_data_type=false
+                value="${!variable}"
+                data_type="${_variables[$variable]}"
+
                 case "$data_type" in
                     "integer")
                         if [[ "$value" =~ ^(-?)([0-9]+)$ ]]; then
