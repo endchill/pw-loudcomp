@@ -542,10 +542,11 @@ function _send_state() {
 
 
         # shellcheck disable=SC2059
-        printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
+        printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "isDeviceInputGain": %s, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
             "$output_id" \
             "$global_input_gain" \
-            "$applied_input_gain" \
+            "$((applied_input_gain - (listening_volume - 83)))" \
+            "$is_device_input_gain" \
             "$volume" \
             "$mute_state" \
             "$curve_state" \
@@ -572,20 +573,27 @@ function _send_state() {
     fi
 }
 
+# a function to apply gain limit and listening_volume
+# shellcheck disable=SC2329
+function _correct_input_gain() {
+    local input_gain="$1"
+
+    if [[ -n "${highest_input_gain_limit:-}" ]] && (( input_gain > highest_input_gain_limit )); then
+        input_gain="$highest_input_gain_limit"
+    elif [[ -n "${lowest_input_gain_limit:-}" ]] && (( input_gain < lowest_input_gain_limit )); then
+        input_gain="$lowest_input_gain_limit"
+    fi
+
+    echo "$((input_gain + listening_volume - 83))"
+}
+
 
 # shellcheck disable=SC2329
 function _set_input_gain() {
     local previous_input_gain new_volume auto_adjust_trigger line
+
     previous_input_gain="$applied_input_gain"
-
-    if [[ -n "${highest_input_gain_limit:-}" ]] && (( $1 > highest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((highest_input_gain_limit + listening_volume-83 ))"
-    elif [[ -n "${lowest_input_gain_limit:-}" ]] && (( $1 < lowest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((lowest_input_gain_limit + listening_volume-83 ))"
-    else
-        applied_input_gain="$1"
-    fi
-
+    applied_input_gain="$(_correct_input_gain "$1")"
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 
@@ -603,7 +611,7 @@ function _set_input_gain() {
     [[ "${auto_adjust_trigger:-}" == true ]] && wpctl set-mute "$output_id" 0; mute_state=0
     { _send_state; _save_state; } &
 
-    if [[ "$is_custom_input_gain" == true ]]; then
+    if [[ "$is_device_input_gain" == true ]]; then
         key="$custom_input_gain"
     else
         key="global_input_gain"
@@ -974,22 +982,15 @@ function _reload_config() {
 
 
     if [[ -v "$custom_input_gain" ]]; then
-        is_custom_input_gain=true
+        is_device_input_gain=true
         applied_input_gain="${!custom_input_gain}"
     else
-        is_custom_input_gain=false
+        is_device_input_gain=false
         applied_input_gain="$global_input_gain"
     fi
 
-    applied_input_gain="$((applied_input_gain+listening_volume-83))"
     previous_input_gain="$applied_input_gain"
-
-    if [[ -n "${highest_input_gain_limit:-}" ]] && (( applied_input_gain > highest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((highest_input_gain_limit + listening_volume-83 ))"
-    elif [[ -n "${lowest_input_gain_limit:-}" ]] && (( applied_input_gain < lowest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((lowest_input_gain_limit + listening_volume-83 ))"
-    fi
-
+    applied_input_gain="$(_correct_input_gain "$applied_input_gain")"
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
     if [[ "${auto_adjust_volume:-}" == true ]]; then
@@ -1210,21 +1211,14 @@ function _start_daemon() {
     custom_input_gain="${sanitized_name}_input_gain"
 
     if [[ -v "$custom_input_gain" ]]; then
-        is_custom_input_gain=true
+        is_device_input_gain=true
         applied_input_gain="${!custom_input_gain}"
     else
-        is_custom_input_gain=false
+        is_device_input_gain=false
         applied_input_gain="$global_input_gain"
     fi
 
-    applied_input_gain="$((applied_input_gain+listening_volume-83))"
-
-    if [[ -n "${highest_input_gain_limit:-}" ]] && (( applied_input_gain > highest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((highest_input_gain_limit + listening_volume-83 ))"
-    elif [[ -n "${lowest_input_gain_limit:-}" ]] && (( applied_input_gain < lowest_input_gain_limit + listening_volume-83 )); then
-        applied_input_gain="$((lowest_input_gain_limit + listening_volume-83 ))"
-    fi
-
+    applied_input_gain="$(_correct_input_gain "$applied_input_gain")"
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 

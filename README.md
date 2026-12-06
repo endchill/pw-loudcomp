@@ -56,12 +56,14 @@ Also you can use `/run/user/<UID>/pw-loudcomp/pw-loudcomp.lock` or `$XDG_RUNTIME
 
 When a program connects to the socket, the socket will send the state for all connected sockets.
 
-By default all keys value are type integer, except highestInputGainLimit and lowestInputGainLimit are type null if they're unset.
+By default all keys value are type integer, except isDeviceInputGain is a boolean and highestInputGainLimit and lowestInputGainLimit are type null if they're unset.
 
 | **Key**               | **Description**                                   |
 |-----------------------|---------------------------------------------------|
 | outputID              | ID of the active output device                    |
-| inputGain             | current input gain                                |
+| globalInputGain       | input gain set to all device                      |
+| appliedInputGain      | current applied input gain                        |
+| isDeviceInputGain     | Whether it use device specific gain               |
 | volume                | Current output volume                             |
 | muteState             | Whether the output is muted                       |
 | curveState            | Active curve                                      |
