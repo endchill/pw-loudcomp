@@ -1337,8 +1337,6 @@ function _main() {
                     config_filepath="$(_realpath "$2")"
                     config_dirpath="${config_filepath%/*}"
 
-                    echo "$config_filepath"
-                    echo "$config_dirpath"
                     shift 2
                 ;;
                 "-v"|"--verbose")
