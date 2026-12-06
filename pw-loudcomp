@@ -22,7 +22,7 @@ PS4+='\033[33m$LINENO\033[0m: '
 set -eu -o pipefail
 shopt -s extglob
 
-
+# whether to enable color or not
 if [ "${CLICOLOR_FORCE:-}" = 1 ] || { [ "${CLICOLOR:-}" = 1 ] && [ -t 1 ]; }; then
     RESET="$(printf '\033[0m')"
     BOLD="$(printf '\033[1m')"
@@ -45,15 +45,20 @@ else
     GRAY=""
 fi
 
-
+# exit if ran as root
 [ "$EUID" -eq 0 ] && { printf 'Do %bNOT%b run this script as root\n' "$RED" "$RESET" >&2; exit 1; }
-{ [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; } || { printf 'Bash version %b%d.%d%b is not support, please use version %b4.2%b or higher\n' "$RED" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "$RESET" "$GREEN" "$RESET" >&2; exit 1; }
 
+# exit if ran with Bash version lower than 4.2
+if ! { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; }; then
+    printf 'Bash version %b%d.%d%b is not support, please use version %b4.2%b or higher\n' "$RED" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "$RESET" "$GREEN" "$RESET" >&2
+    exit 1
+fi
 
+#TODO + add get-volume and get-input-gain
 #TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
+#TODO + add deciBel mode to switch from integer percentage to float dBFS
 #TODO - make it reload when an audio device dis/connects
 #TODO - add more comments
-
 
 # _help {stdout|stderr}
 function _help() {
@@ -94,7 +99,6 @@ function _help() {
         "    ${YELLOW}1/0/toggle${RESET}                      Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}" >& "$file_descriptor"
 }
 
-
 # _print_message {stdout|stderr} <reason_message> [what_failed_message]
 function _print_message() {
     local file_descriptor stream_type what_failed reason
@@ -112,7 +116,6 @@ function _print_message() {
         printf '%b%s%b: %s\n' "$BOLD" "$name" "$RESET" "$reason" >& "$file_descriptor"
     fi
 }
-
 
 # _print_log {info|warn|error} <log_message>
 function _print_log() {
@@ -140,7 +143,6 @@ function _print_log() {
 
     printf '[%b%s%b] %s\n' "$log_level_color" "$log_level" "$RESET" "$message" >& "$file_descriptor"
 }
-
 
 # declare -A variables=([variable_name]=data_type)
 # declare -A defaults=([variable_name]=default_value)
@@ -194,12 +196,12 @@ function _source() {
                 esac
 
                 if [[ "${is_valid_data_type:-}" != true ]]; then
-                    _print_log "error" "$filepath: ${RED}invalid data type${RESET}, ${CYAN}${variable}${RESET} should be ${MAGENTA}$data_type${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
+                    _print_log "warn" "$filepath: ${RED}invalid data type${RESET}, ${CYAN}${variable}${RESET} should be ${MAGENTA}$data_type${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
                     declare -g "$variable=${_defaults[$variable]}"
                     continue
                 fi
             else
-                _print_log "error" "$filepath: ${RED}unset variable${RESET} ${CYAN}${variable}${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
+                _print_log "warn" "$filepath: ${RED}unset variable${RESET} ${CYAN}${variable}${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
                 declare -g "$variable=${_defaults[$variable]}"
                 continue
             fi
@@ -207,7 +209,7 @@ function _source() {
             [[ "${verbose:-}" == true ]] && _print_log "verbose" "$filepath: ${GRAY}source${RESET} variable ${CYAN}${variable}${RESET} with value ${YELLOW}$value${RESET}"
         done
     else
-        _print_log "error" "$filepath: ${RED}invalid environment file${RESET}, falling back to default values"
+        _print_log "warn" "$filepath: ${RED}invalid environment file${RESET}, falling back to default values"
         for variable in "${!_variables[@]}"; do
             declare -g "$variable=${_defaults[$variable]}"
             printf '    %b%s%b %b%s%b\n' "$CYAN" "$variable" "$RED" "$YELLOW" "${_defaults[$variable]}" "$RED"
@@ -216,7 +218,6 @@ function _source() {
 
     unset _variables _defaults
 }
-
 
 # kill a process and all children processes
 # _kill_recursively <pid>
@@ -235,7 +236,6 @@ function _kill_recursively() {
         kill "$parent_pid" 2>/dev/null || :
     fi
 }
-
 
 # realpath in pure bash for only files
 function _realpath() {
@@ -261,7 +261,6 @@ function _check_pipewire() {
     fi
 }
 
-
 # check if sound can be played and the sound theme that it should use
 function _check_sound() {
     # shellcheck disable=SC2154
@@ -285,7 +284,6 @@ function _check_sound() {
         fi
     fi
 }
-
 
 # check if config file exists or not then ask to create or overwrite
 function _check_config() {
@@ -329,6 +327,9 @@ global_input_gain=-12 # dB
 listening_volume=83 # dB SPL
 volume_curve_exponent=2.5 # integer|float
 
+# <device_name>_input_gain=<device_specific_gain>
+# replace %c.%c and %c-%c with %c_%c in <device_name>
+
 processing_mode=1 # 0|1
 fft_quality=1 # 0-6
 iir_approx=2 # 0-4
@@ -351,7 +352,7 @@ highest_input_gain_limit= # dB|empty
 lowest_input_gain_limit= # dB|empty
 highest_volume_limit= # percentage|empty
 lowest_volume_limit= # percentage|empty
-' "'" "'" > "$filepath"
+' "'" "'" "'" "'" "'" "'" "'" "'" > "$filepath"
 }
 
 
@@ -527,19 +528,16 @@ function _update_output_info() {
     fi
 }
 
-
 # save pw-loudcomp device state
 function _save_state() {
     printf 'output_volume=%.2f\nmute_state=%d\ncurve_state=%d\nraw_input_gain=%.6f\nraw_volume=%.6f\n' "$output_volume" "$mute_state" "$curve_state" "$raw_input_gain" "$raw_volume" > "$data_dirpath/state.env"
 }
-
 
 # send pw-loudcomp device state to IPC socket
 # shellcheck disable=SC2329
 function _send_state() {
     for fifo_filepath in "$runtime_dirpath"/*; do
         [[ -p "$fifo_filepath" && "$fifo_filepath" != "$runtime_dirpath/command_handler" ]] || continue
-
 
         # shellcheck disable=SC2059
         printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "isDeviceInputGain": %s, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
@@ -704,11 +702,9 @@ function _set_mute_state() {
     { _send_state; _save_state; } &
 }
 
-
 # shellcheck disable=SC2329
 function _set_curve_state() {
     if [[ "$1" == "toggle" ]]; then
-        # shellcheck disable=SC2154
         if [[ "$curve_state" -eq "$curve" ]]; then
             curve_state=0
         else
@@ -724,7 +720,6 @@ function _set_curve_state() {
     _pwcli_set_param 2 '{ "params": [ "loudcomp:std", %s ] }' "$curve_state"
     { _send_state; _save_state; } &
 }
-
 
 # shellcheck disable=SC2329
 function _start_socket() {
@@ -748,7 +743,6 @@ function _start_socket() {
     wait "$socket_PID"
 }
 
-
 # when an client connects to the socket, the socket part of the script (`pw-loudcomp start-socket`) execute `pw-loudcomp _socket_handler`
 # that make a FIFO pipe and when information refresh the daemon part of the script (`pw-loudcomp start-daemon`)
 # send the IPC json to all FIFO pipes (to all connected clients)
@@ -770,7 +764,6 @@ function _socket_handler() {
     (: >&3) 2>/dev/null && exec 3>&-
 }
 
-
 # shellcheck disable=SC2329
 function _stop_socket() {
     if [[ -e "$runtime_dirpath/socket_pid" ]]; then
@@ -786,7 +779,6 @@ function _stop_socket() {
     fi
 }
 
-
 # runs loudcomp node in background
 function _create_loudcomp_node() {
     # shellcheck disable=SC2034
@@ -794,7 +786,6 @@ function _create_loudcomp_node() {
         pipewire -c "$data_dirpath/loudcomp_node.conf" || { _print_log "error" "Pipewire failed or exited"; kill -USR1 "$main_pid"; }
     }
 }
-
 
 # runs pw-cli in interactive mode in background
 function _start_pwcli_handler() {
@@ -841,7 +832,6 @@ function _connect_nodes() {
 
     [[ "${is_connected:-}" == true ]] || _print_log "warn" "timed out waiting for the loudcomp node"
 }
-
 
 # disconnects loudcomp node to device node
 # shellcheck disable=SC2329
@@ -1017,14 +1007,12 @@ function _reload_config() {
     { _send_state; _save_state; } &
 }
 
-
 # shellcheck disable=SC2329
 function _reload() {
     _disconnect_nodes
     _reload_config
     _connect_nodes
 }
-
 
 # shellcheck disable=SC2329
 function _switch() {
@@ -1062,7 +1050,6 @@ function _start_auto_switch() {
         done < <(stdbuf -oL wpexec "$data_dirpath/get_new_device_id.lua")
     }
 }
-
 
 # shellcheck disable=SC2329
 function _clean_up() {
@@ -1322,20 +1309,19 @@ function _start_daemon() {
     done
 }
 
-
 # shellcheck disable=SC2329
 function _stop_daemon() {
     exit 0
 }
 
-
+# enable builtins, set main variables, check variables, parse arguments
 function _main() {
     name="${0##*/}"
     builtins=("rm" "id" "mkdir" "mkfifo" "sleep")
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" >/dev/null; then
-            _print_message "stderr" "failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
+            _print_message "stderr" "Failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
         fi
     done
 
@@ -1379,14 +1365,14 @@ function _main() {
                 ;;
                 "-c"|"--config")
                     if [[ -z "${2:-}" ]]; then
-                        _print_message "stderr" "" #TODO missing message
+                        _print_message "stderr" "Invalid argument" "option value not specified"
                         printf '\n'
                         _help "stderr"
                         return 2
                     fi
 
                     if [[ -e "$2" ]] && [[ ! -f "$2" ]]; then
-                        _print_message "stderr" "" #TODO missing message
+                        _print_message "stderr" "No such file" "${BOLD}$2${reset}"
                         return 2
                     fi
 
@@ -1401,7 +1387,7 @@ function _main() {
                 ;;
                 "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
                     if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "" #TODO missing message
+                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
                         printf '\n'
                         _help "stderr"
                         return 2
@@ -1412,14 +1398,14 @@ function _main() {
                 ;;
                 "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
                     if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "" #TODO missing message
+                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
                         printf '\n'
                         _help "stderr"
                         return 2
                     fi
 
                     if [[ -z "${2:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "command value not specified"
+                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$operation${RESET}' value not specified"
                         _help "stderr"
                         return 2
                     fi
@@ -1430,7 +1416,7 @@ function _main() {
                 ;;
                 "set")
                     if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "" #TODO missing message
+                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
                         printf '\n'
                         _help "stderr"
                         return 2
@@ -1438,9 +1424,9 @@ function _main() {
 
                     if [[ -z "${3:-}" ]]; then
                         if [[ -z "${2:-}" ]]; then
-                            _print_message "stderr" "Invalid argument" "command values not specified"
+                            _print_message "stderr" "Invalid argument" "command '$1' values not specified"
                         else
-                            _print_message "stderr" "Invalid argument" "command second value not specified"
+                            _print_message "stderr" "Invalid argument" "command '$1' second value not specified"
                         fi
 
                         printf '\n'
@@ -1454,7 +1440,7 @@ function _main() {
                     shift 3
                 ;;
                 "")
-                    _print_message "stderr" "" #TODO missing message
+                    _print_message "stderr" "Invalid argument" "command not specified"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1463,13 +1449,13 @@ function _main() {
                     shift
                 ;;
                 -*)
-                    _print_message "stderr" "" #TODO missing message
+                    _print_message "stderr" "Invalid argument" "unknown option '$1'"
                     printf '\n'
                     _help "stderr"
                     return 2
                 ;;
                 *)
-                    _print_message "stderr" "" #TODO missing message
+                    _print_message "stderr" "Invalid argument" "unknown command '$1'"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1519,9 +1505,9 @@ function _main() {
                     sleep 1s
 
                     [[ "${is_systemd_used:-}" == true ]] && systemd-notify --stopping &>/dev/null || :
-                fi
 
-                return 0
+                    return 0
+                fi
             else
                 _print_message "stderr" "No such process" "cannot access daemon"
                 return 1
