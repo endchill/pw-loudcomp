@@ -9,7 +9,15 @@
 #CHEMA_OPT_BLT rm;Builtin replacment for system rm, id;Builtin replacment for system id, mkdir;Builtin replacment for system mkdir, mkfifo;Builtin replacment for system mkfifo, sleep;Builtin replacment for system sleep
 #CHEMA_END
 
-PS4='${BASH_SOURCE[0]##*/}: $?: $LINENO: '
+# make debug mode 'bash -x|set -x' message pretty
+# shellcheck disable=SC2154
+PS4=""
+# function_name > nested_function_name >
+PS4+=$'$(if [[ -n "${FUNCNAME:-}" ]]; then for ((i = ${#FUNCNAME[@]} - 2; i >= 0; --i)); do echo -en "\\033[35m${FUNCNAME[$i]}\\033[0m"; if [[ "$i" -ne 0 ]]; then echo -n " > "; fi; done; echo ": "; fi)'
+# previous command exit code
+PS4+='\033[31m$?\033[0m: '
+# command line number
+PS4+='\033[33m$LINENO\033[0m: '
 
 set -eu -o pipefail
 shopt -s extglob
