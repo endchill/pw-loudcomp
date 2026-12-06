@@ -884,6 +884,14 @@ function _reload_config() {
     )
     _source "$data_dirpath/state.env" variables defaults
 
+    if [[ "$auto_reload" == true ]]; then
+        if [[ -z "${auto_reload_PID:-}" ]]; then
+            _start_auto_reload
+        fi
+    else
+        _kill_recursively "${auto_reload_PID:-}"
+    fi
+
     [[ -z "${highest_volume_limit:-}" || "${highest_volume_limit:-}" -gt 100 ]] && highest_volume_limit=100
     [[ -z "${lowest_volume_limit:-}"  || "${lowest_volume_limit:-}"  -lt 0   ]] && lowest_volume_limit=0
 
