@@ -1,7 +1,7 @@
 ---
 name: pw-loudcomp
 section: 1
-date: 2026-08-22
+date: 2026-12-06
 ---
 
 # NAME
@@ -21,16 +21,16 @@ date: 2026-08-22
 ---
 
 - **start-daemon**
-  Starts the daemon if it is not running; it is recommended to use the systemd service instead.
+  Starts the daemon; it is recommended to use the systemd service instead.
 
 - **stop-daemon**
-  Stops the daemon if it is running; it is recommended to use the systemd service instead.
+  Stops the daemon; it is recommended to use the systemd service instead.
 
 - **start-socket**
-  Starts the socket if it is not running; it is recommended to use the systemd socket instead.
+  Starts the socket; it is recommended to use the systemd socket instead.
 
 - **stop-socket**
-  Stops the socket if it is running; it is recommended to use the systemd socket instead.
+  Stops the socket; it is recommended to use the systemd socket instead.
 
 - **reload**
   Manually reloads the configuration instead of restarting the daemon.
@@ -39,10 +39,10 @@ date: 2026-08-22
   Manually creates a configuration file.
 
 - **set-input-gain** _value_
-  Sets an input gain value or increases or decreases it.
+  Sets an input gain value or increases it or decreases it.
 
 - **set-volume** _value_
-  Sets a volume value or increases or decreases it.
+  Sets a volume value or increases it or decreases it.
 
 - **set-mute** _state_
   Specifies whether to mute or unmute the output device.
@@ -50,11 +50,17 @@ date: 2026-08-22
 - **set-curve-state** _state_
   Specifies whether to enable or disable the correction curve.
 
+- **-c**, **--config** _filepath_
+  Sets a custom config filepath.
+
 - **-h**, **--help**
   Displays the help message.
 
+- **-v**, **--verbose**
+  Enables verbose logs.
+
 - **set** _property_ _raw_value_
-  Directly sets values for any LSP loudness compensation symbol parameter.
+  Directly sets a value for any LSP loudness compensation symbol parameter.
 
 ---
 

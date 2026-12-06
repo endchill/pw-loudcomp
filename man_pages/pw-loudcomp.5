@@ -21,7 +21,7 @@ Controls the amount of input gain to achieve the listening volume\&.
 The volume level to correct to; it can be set to \fIalmost\fP any volume\&.
 
 .TP
-\fBvolume_curve_exponent\fP \fIfloat\fP
+\fBvolume_curve_exponent\fP \fIinteger/float\fP
 This setting controls how much the volume changes to feel natural; Windows uses 2, while most Linux slider implementations use 3\&.
 
 .TP
@@ -57,6 +57,10 @@ Specifies which device to output to\&. auto = makes the script use the default o
 Specifies a fallback device to output to\&. auto = makes the script use the default output device; \fIdevice_name\fP = uses a specific device; none = disables fallback
 
 .TP
+\fBplay_sound\fP \fIboolean\fP
+Whather to play sound when volume is changed via set\-volume
+
+.TP
 \fBsystem_transfer\fP \fIboolean\fP
 Whether to transfer volume from PipeWire to the plugin and vice versa\&.
 
@@ -77,19 +81,19 @@ Whether to auto\-reload on file save\&.
 Whether to auto\-switch devices when the PipeWire default device changes while the daemon is running; only works when \fBoutput_device\fP is set to auto\&.
 
 .TP
-\fBhighest_input_gain_limit\fP \fIinteger\fP in dB
+\fBhighest_input_gain_limit\fP \fIinteger/empty\fP in dB
 Sets an upper limit to the input gain; leave empty for no limit\&.
 
 .TP
-\fBlowest_input_gain_limit\fP \fIinteger\fP in dB
+\fBlowest_input_gain_limit\fP \fIinteger/empty\fP in dB
 Sets a lower limit to the input gain; leave empty for no limit\&.
 
 .TP
-\fBhighest_volume_limit\fP \fIinteger\fP in percent
+\fBhighest_volume_limit\fP \fIinteger/empty\fP in percent
 Sets an upper limit to the volume; leave empty for no limit\&.
 
 .TP
-\fBlowest_volume_limit\fP \fIinteger\fP in percent
+\fBlowest_volume_limit\fP \fIinteger/empty\fP in percent
 Sets a lower limit to the volume; leave empty for no limit\&.
 
 .SH CUSTOM INPUT FOR EACH DEVICE

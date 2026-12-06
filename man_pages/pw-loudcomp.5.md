@@ -1,7 +1,7 @@
 ---
 name: pw-loudcomp
 section: 5
-date: 2026-10-18
+date: 2026-12-06
 ---
 
 # NAME
@@ -26,7 +26,7 @@ The settings file for **pw-loudcomp**.
 - **listening_volume** _integer_ in dB SPL
   The volume level to correct to; it can be set to _almost_ any volume.
 
-- **volume_curve_exponent** _float_
+- **volume_curve_exponent** _integer/float_
   This setting controls how much the volume changes to feel natural; Windows uses 2, while most Linux slider implementations use 3.
 
 - **processing_mode** _integer_
@@ -53,6 +53,9 @@ The settings file for **pw-loudcomp**.
 - **output_device_fallback** _string_
   Specifies a fallback device to output to. auto = makes the script use the default output device; _device_name_ = uses a specific device; none = disables fallback
 
+- **play_sound** _boolean_
+  Whather to play sound when volume is changed via set-volume
+
 - **system_transfer** _boolean_
   Whether to transfer volume from PipeWire to the plugin and vice versa.
 
@@ -68,16 +71,16 @@ The settings file for **pw-loudcomp**.
 - **auto_switch** _boolean_
   Whether to auto-switch devices when the PipeWire default device changes while the daemon is running; only works when **output_device** is set to auto.
 
-- **highest_input_gain_limit** _integer_ in dB
+- **highest_input_gain_limit** _integer/empty_ in dB
   Sets an upper limit to the input gain; leave empty for no limit.
 
-- **lowest_input_gain_limit** _integer_ in dB
+- **lowest_input_gain_limit** _integer/empty_ in dB
   Sets a lower limit to the input gain; leave empty for no limit.
 
-- **highest_volume_limit** _integer_ in percent
+- **highest_volume_limit** _integer/empty_ in percent
   Sets an upper limit to the volume; leave empty for no limit.
 
-- **lowest_volume_limit** _integer_ in percent
+- **lowest_volume_limit** _integer/empty_ in percent
   Sets a lower limit to the volume; leave empty for no limit.
 
 ---

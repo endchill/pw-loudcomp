@@ -1,4 +1,4 @@
-.TH "PW-LOUDCOMP" "1" "2026-08-22"
+.TH "PW-LOUDCOMP" "1" "2026-12-06"
 .SH NAME
 .PD
 .PP
@@ -14,19 +14,19 @@
 .SH COMMANDS
 .TP
 \fBstart-daemon\fP
-Starts the daemon if it is not running; it is recommended to use the systemd service instead\&.
+Starts the daemon; it is recommended to use the systemd service instead\&.
 
 .TP
 \fBstop-daemon\fP
-Stops the daemon if it is running; it is recommended to use the systemd service instead\&.
+Stops the daemon; it is recommended to use the systemd service instead\&.
 
 .TP
 \fBstart-socket\fP
-Starts the socket if it is not running; it is recommended to use the systemd socket instead\&.
+Starts the socket; it is recommended to use the systemd socket instead\&.
 
 .TP
 \fBstop-socket\fP
-Stops the socket if it is running; it is recommended to use the systemd socket instead\&.
+Stops the socket; it is recommended to use the systemd socket instead\&.
 
 .TP
 \fBreload\fP
@@ -38,11 +38,11 @@ Manually creates a configuration file\&.
 
 .TP
 \fBset-input-gain\fP \fIvalue\fP
-Sets an input gain value or increases or decreases it\&.
+Sets an input gain value or increases it or decreases it\&.
 
 .TP
 \fBset-volume\fP \fIvalue\fP
-Sets a volume value or increases or decreases it\&.
+Sets a volume value or increases it or decreases it\&.
 
 .TP
 \fBset-mute\fP \fIstate\fP
@@ -53,12 +53,20 @@ Specifies whether to mute or unmute the output device\&.
 Specifies whether to enable or disable the correction curve\&.
 
 .TP
+\fB-c\fP, \fB--config\fP \fIfilepath\fP
+Sets a custom config filepath\&.
+
+.TP
 \fB-h\fP, \fB--help\fP
 Displays the help message\&.
 
 .TP
+\fB-v\fP, \fB--verbose\fP
+Enables verbose logs\&.
+
+.TP
 \fBset\fP \fIproperty\fP \fIraw_value\fP
-Directly sets values for any LSP loudness compensation symbol parameter\&.
+Directly sets a value for any LSP loudness compensation symbol parameter\&.
 
 .SH ARGUMENTS
 .TP
