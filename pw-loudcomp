@@ -51,7 +51,6 @@ fi
 
 
 #TODO * fix hot-reloadable of play_sound and auto_reload and every setting that needs a restart to true reload when daemon is started without auto_reload is true
-#TODO * make inputGain variable in _send_state instead of holding $global_input_gain to hold the current device input gain
 #TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
 #TODO - make it reload when an audio device dis/connects
 #TODO - add more comments
@@ -539,8 +538,22 @@ function _send_state() {
     for fifo_filepath in "$runtime_dirpath"/*; do
         [[ -p "$fifo_filepath" && "$fifo_filepath" != "$runtime_dirpath/command_handler" ]] || continue
 
-        # shellcheck disable=SC2154
-        printf '{"outputID": %d, "inputGain": %d, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %d, "lowestInputGainLimit": %d, "highestVolumeLimit": %d, "lowestVolumeLimit": %d}\n' "$output_id" "$global_input_gain" "$volume" "$mute_state" "$curve_state" "$listening_volume" "${highest_input_gain_limit:-$global_input_gain}" "${lowest_input_gain_limit:-$global_input_gain}" "${highest_volume_limit:-100}" "${lowest_volume_limit:-0}" > "$fifo_filepath" &
+
+        # shellcheck disable=SC2059
+        printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
+            "$output_id" \
+            "$global_input_gain" \
+            "$applied_input_gain" \
+            "$volume" \
+            "$mute_state" \
+            "$curve_state" \
+            "$listening_volume" \
+            "${highest_input_gain_limit:-null}" \
+            "${lowest_input_gain_limit:-null}" \
+            "${highest_volume_limit:-100}" \
+            "${lowest_volume_limit:-0}" \
+        > "$fifo_filepath" &
+
     done
 
     if [[ "${XDG_CURRENT_DESKTOP:-}" == "KDE" ]]; then
@@ -561,23 +574,23 @@ function _send_state() {
 # shellcheck disable=SC2329
 function _set_input_gain() {
     local previous_input_gain new_volume auto_adjust_trigger line
-    previous_input_gain="$global_input_gain"
+    previous_input_gain="$applied_input_gain"
 
     if [[ -n "${highest_input_gain_limit:-}" && "$1" -ge "$highest_input_gain_limit" ]]; then
-        global_input_gain="$highest_input_gain_limit"
+        applied_input_gain="$highest_input_gain_limit"
     elif [[ -n "${lowest_input_gain_limit:-}" && "$1" -le "$lowest_input_gain_limit" ]]; then
-        global_input_gain="$lowest_input_gain_limit"
+        applied_input_gain="$lowest_input_gain_limit"
     else
-        global_input_gain="$1"
+        applied_input_gain="$1"
     fi
 
-    raw_input_gain="$(awk -v input_gain="$global_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
+    raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 
     if [[ "${auto_adjust_volume:-}" == true ]]; then
         auto_adjust_trigger=true
         # shellcheck disable=SC2154
-        new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-global_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
+        new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
 
         wpctl set-mute "$output_id" 1
         sleep 0.1s
@@ -585,7 +598,7 @@ function _set_input_gain() {
     fi
 
 
-    _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:input\", $raw_input_gain ] }"
+    _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %s ] }' "$raw_input_gain"
     [[ "${auto_adjust_trigger:-}" == true ]] && wpctl set-mute "$output_id" 0; mute_state=0
     { _send_state; _save_state; } &
 
@@ -595,12 +608,13 @@ function _set_input_gain() {
         key="global_input_gain"
     fi
 
+    # key="$applied_input_gain"
     settings_filepath_tmp=""
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" == "${key}="* ]]; then
             rest="${line#"${key}="}"
             value="${rest%%[[:space:]]*}"
-            line="${key}=${global_input_gain}${rest#"$value"}"
+            line="${key}=${applied_input_gain}${rest#"$value"}"
         fi
         settings_filepath_tmp+="$line"$'\n'
     done < "$config_filepath"
@@ -632,7 +646,7 @@ function _set_volume() {
     raw_volume="$(awk -v volume="$volume" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.6f\n", 20 * log((volume / 100) ^ vce) / log(10)}')"
     [[ "$raw_volume" == "-inf"  ]] && raw_volume=-83
 
-    _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:volume\", $raw_volume ] }"
+    _pwcli_set_param 2 '{ "params": [ "loudcomp:volume", %f ] }' "$raw_volume"
     { _send_state; _save_state; } &
 }
 
@@ -698,7 +712,7 @@ function _set_curve_state() {
     fi
 
 
-    _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:std\", $curve_state ] }"
+    _pwcli_set_param 2 '{ "params": [ "loudcomp:std", %s ] }' "$curve_state"
     { _send_state; _save_state; } &
 }
 
@@ -784,11 +798,16 @@ function _start_pwcli_handler() {
 
 # send pipewire parameter to pwcli_handler
 function _pwcli_set_param() {
-    local param_id="$1" json="$2"
+    local output_fmt
+    local param_id="$1" json_fmt="$2"
+    shift 2
+    local json_args=("$@")
 
-    printf 'set-param %s %s %s\n' "$loudcomp_node_id" "$param_id" "$json" >& "${pwcli_handler[1]}"
+    # shellcheck disable=SC2059
+    printf -v output_fmt "$json_fmt" "${json_args[@]}"
+
+    printf 'set-param %s %s %s\n' "$loudcomp_node_id" "$param_id" "$output_fmt" >& "${pwcli_handler[1]}"
 }
-
 
 # connects loudcomp node to device node
 function _connect_nodes() {
@@ -923,7 +942,7 @@ function _reload_config() {
         _update_output_info
 
         if [[ "${system_transfer:-}" == true ]]; then
-            output_volume="$(awk -v input_gain="$global_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
             wpctl set-volume "$last_output_id" "$output_volume"
             wpctl set-mute "$last_output_id" "$mute_state"
         fi
@@ -953,18 +972,27 @@ function _reload_config() {
 
 
     if [[ -v "$custom_input_gain" ]]; then
-        global_input_gain="${!custom_input_gain}"
         is_custom_input_gain=true
+        applied_input_gain="${!custom_input_gain}"
     else
         is_custom_input_gain=false
+        applied_input_gain="$global_input_gain"
     fi
 
-    global_input_gain="$((global_input_gain+listening_volume-83))"
-    raw_input_gain="$(awk -v input_gain="$global_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
+    applied_input_gain="$((applied_input_gain+listening_volume-83))"
+    raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 
-    # shellcheck disable=SC2154
-    _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:input\", $raw_input_gain, \"loudcomp:mode\", $processing_mode, \"loudcomp:fft\", $fft_quality, \"loudcomp:approx\", $iir_approx, \"loudcomp:std\", $curve_state, \"loudcomp:hclip\", $is_clipping, \"loudcomp:hcrange\", $clipping_range, \"loudcomp:volume\", $raw_volume ] }"
+    _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %f, "loudcomp:mode", %d, "loudcomp:fft", %d, "loudcomp:approx", %d, "loudcomp:std", %d, "loudcomp:hclip", %d, "loudcomp:hcrange", %d, "loudcomp:volume", %f ] }' \
+        "$raw_input_gain" \
+        "$processing_mode" \
+        "$fft_quality" \
+        "$iir_approx" \
+        "$curve_state" \
+        "$is_clipping" \
+        "$clipping_range" \
+        "$raw_volume"
+
     { _send_state; _save_state; } &
 }
 
@@ -1033,7 +1061,7 @@ function _clean_up() {
 
     if [[ -n "${output_id:-}" ]]; then
         if [[ "${system_transfer:-}" == true ]]; then
-            output_volume="$(awk -v input_gain="$global_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
             wpctl set-volume "$output_id" "$output_volume"
             wpctl set-mute "$output_id" "$mute_state"
         fi
@@ -1162,14 +1190,15 @@ function _start_daemon() {
     custom_input_gain="${sanitized_name}_input_gain"
 
     if [[ -v "$custom_input_gain" ]]; then
-        global_input_gain="${!custom_input_gain}"
         is_custom_input_gain=true
+        applied_input_gain="${!custom_input_gain}"
     else
         is_custom_input_gain=false
+        applied_input_gain="$global_input_gain"
     fi
 
-    global_input_gain="$((global_input_gain+listening_volume-83))"
-    raw_input_gain="$(awk -v input_gain="$global_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
+    applied_input_gain="$((applied_input_gain+listening_volume-83))"
+    raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 
     read -r _ output_volume _ < <(wpctl get-volume "$output_id")
@@ -1190,7 +1219,7 @@ function _start_daemon() {
 
 
     if [[ "${system_transfer:-}" == true ]]; then
-        raw_volume="$(awk -v output_volume="$output_volume" -v input_gain="$global_input_gain" 'BEGIN {printf "%.0f\n", ((60 * ( log(output_volume) / log(10))) - input_gain)}')"
+        raw_volume="$(awk -v output_volume="$output_volume" -v input_gain="$applied_input_gain" 'BEGIN {printf "%.0f\n", ((60 * ( log(output_volume) / log(10))) - input_gain)}')"
     else
         printf -v raw_volume '%.0f' "$raw_volume"
     fi
@@ -1223,7 +1252,15 @@ function _start_daemon() {
     _connect_nodes
 
 
-    _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:input\", $raw_input_gain, \"loudcomp:mode\", $processing_mode, \"loudcomp:fft\", $fft_quality, \"loudcomp:approx\", $iir_approx, \"loudcomp:std\", $curve_state, \"loudcomp:hclip\", $is_clipping, \"loudcomp:hcrange\", $clipping_range, \"loudcomp:volume\", $raw_volume ] }"
+    _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %f, "loudcomp:mode", %d, "loudcomp:fft", %d, "loudcomp:approx", %d, "loudcomp:std", %d, "loudcomp:hclip", %d, "loudcomp:hcrange", %d, "loudcomp:volume", %f ] }' \
+        "$raw_input_gain" \
+        "$processing_mode" \
+        "$fft_quality" \
+        "$iir_approx" \
+        "$curve_state" \
+        "$is_clipping" \
+        "$clipping_range" \
+        "$raw_volume"
 
 
     wpctl set-default "$loudcomp_node_id"
@@ -1254,7 +1291,7 @@ function _start_daemon() {
 
         case "$cmd" in
             "set")
-                _pwcli_set_param 2 "{ \"params\": [ \"loudcomp:$arg1\", $arg2 ] }"
+                _pwcli_set_param 2 '{ "params": [ "loudcomp:%s", %d ] }' "$arg1" "$arg2"
             ;;
             "_set_relative_input_gain"|"_set_relative_volume"|"_set_input_gain"|"_set_volume"|"_set_mute_state"|"_set_curve_state"|"_stop_daemon"|"_start_socket"|"_stop_socket"|"_send_state"|"_reload"|"_switch")
                 ${cmd} "${arg1:-}" "${arg2:-}"
