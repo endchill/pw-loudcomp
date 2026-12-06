@@ -56,20 +56,20 @@ Also you can use `/run/user/<UID>/pw-loudcomp/pw-loudcomp.lock` or `$XDG_RUNTIME
 
 When a program connects to the socket, the socket will send the state for all connected sockets.
 
-All keys values are type integer.
+By default all keys value are type integer, except highestInputGainLimit and lowestInputGainLimit are type null if they're unset.
 
-| **Key**               | **Description**                                |
-|-----------------------|------------------------------------------------|
-| outputID              | ID of the active output device                 |
-| inputGain             | current input gain                             |
-| volume                | Current output volume                          |
-| muteState             | Whether the output is muted                    |
-| curveState            | Active curve                                   |
-| listeningVolume       | The reference volume used for the compensation |
-| highestInputGainLimit | Upper limit for input gain                     |
-| lowestInputGainLimit  | Lower limit for input gain                     |
-| highestVolumeLimit    | Upper limit for volume                         |
-| lowestVolumeLimit     | Lower limit for volume                         |
+| **Key**               | **Description**                                   |
+|-----------------------|---------------------------------------------------|
+| outputID              | ID of the active output device                    |
+| inputGain             | current input gain                                |
+| volume                | Current output volume                             |
+| muteState             | Whether the output is muted                       |
+| curveState            | Active curve                                      |
+| listeningVolume       | The reference volume used for the compensation    |
+| highestInputGainLimit | Upper limit for input gain (null if unset)        |
+| lowestInputGainLimit  | Lower limit for input gain (null if unset)        |
+| highestVolumeLimit    | Upper limit for volume                            |
+| lowestVolumeLimit     | Lower limit for volume                            |
 
 ## Calibration
 
