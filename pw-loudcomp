@@ -613,7 +613,7 @@ function _set_input_gain() {
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
 
-    if [[ "${auto_adjust_volume:-}" == true ]]; then
+    if [[ "${auto_adjust_volume:-}" == true ]] && (( previous_input_gain == applied_input_gain )); then
         auto_adjust_trigger=true
         new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
 
@@ -1007,7 +1007,7 @@ function _reload_config() {
     applied_input_gain="$(_correct_input_gain "$applied_input_gain")"
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
-    if [[ "${auto_adjust_volume:-}" == true ]]; then
+    if [[ "${auto_adjust_volume:-}" == true ]] && (( previous_input_gain == applied_input_gain )); then
         new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
 
         wpctl set-mute "$output_id" 1
