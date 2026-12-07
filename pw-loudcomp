@@ -9,6 +9,9 @@
 #CHEMA_OPT_BLT rm;Builtin replacment for system rm, id;Builtin replacment for system id, mkdir;Builtin replacment for system mkdir, mkfifo;Builtin replacment for system mkfifo, sleep;Builtin replacment for system sleep
 #CHEMA_END
 
+
+# BEGIN init
+
 # make debug mode 'bash -x|set -x' message pretty
 # shellcheck disable=SC2154
 PS4=""
@@ -21,6 +24,7 @@ PS4+='\033[33m$LINENO\033[0m: '
 
 set -eu -o pipefail
 shopt -s extglob
+
 
 # whether to enable color or not
 if [ "${CLICOLOR_FORCE:-}" = 1 ] || { [ "${CLICOLOR:-}" = 1 ] && [ -t 1 ]; }; then
@@ -45,6 +49,7 @@ else
     GRAY=""
 fi
 
+
 # exit if ran as root
 [ "$EUID" -eq 0 ] && { printf 'Do %bNOT%b run this script as root\n' "$RED" "$RESET" >&2; exit 1; }
 
@@ -54,11 +59,16 @@ if ! { [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [
     exit 1
 fi
 
+# END
+
+#TODO + separate curve_state and curve_type
 #TODO + add get-volume and get-input-gain
 #TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
 #TODO + add deciBel mode to switch from integer percentage to float dBFS
 #TODO - make it reload when an audio device dis/connects
 #TODO - add more comments
+
+# BEGIN print functions
 
 # _help {stdout|stderr}
 function _help() {
@@ -144,28 +154,32 @@ function _print_log() {
     printf '[%b%s%b] %s\n' "$log_level_color" "$log_level" "$RESET" "$message" >& "$file_descriptor"
 }
 
-# declare -A variables=([variable_name]=data_type)
+# END
+
+# BEGIN core funcitons
+
+# declare -A types=([variable_name]=data_type)
 # declare -A defaults=([variable_name]=default_value)
-# _source <filepath> variables values
+# _source <filepath> types defaults
 # shellcheck disable=SC2329
 function _source() {
     local is_valid_data_type variable
     local filepath="$1"
-    local -n _variables="$2" _defaults="$3"
+    local -n _types="$2" _defaults="$3"
 
     # shellcheck disable=SC2016
     if "$BASH" -eu -c '. "$1"' _ "$filepath" &>/dev/null; then
         # unset the variables if the variable is removed from the new config file
-        unset "${!_variables[@]}"
+        unset "${!_types[@]}"
 
         # shellcheck disable=SC1090
         . "$filepath"
 
-        for variable in "${!_variables[@]}"; do
+        for variable in "${!_types[@]}"; do
             if [[ -v "$variable" ]]; then
                 is_valid_data_type=false
                 value="${!variable}"
-                data_type="${_variables[$variable]}"
+                data_type="${_types[$variable]}"
 
                 case "$data_type" in
                     "integer")
@@ -210,13 +224,13 @@ function _source() {
         done
     else
         _print_log "warn" "$filepath: ${RED}invalid environment file${RESET}, falling back to default values"
-        for variable in "${!_variables[@]}"; do
+        for variable in "${!_types[@]}"; do
             declare -g "$variable=${_defaults[$variable]}"
             printf '    %b%s%b %b%s%b\n' "$CYAN" "$variable" "$RED" "$YELLOW" "${_defaults[$variable]}" "$RED"
         done
     fi
 
-    unset _variables _defaults
+    unset _types _defaults
 }
 
 # kill a process and all children processes
@@ -253,6 +267,7 @@ function _realpath() {
     (cd -P -- "${dir:-/}" && printf '%s/%s\n' "$(pwd -P)" "$base")
 }
 
+# END
 
 function _check_pipewire() {
     if ! pw-cli info 0 &>/dev/null; then
@@ -315,6 +330,7 @@ function _check_config() {
     fi
 }
 
+# BEGIN files
 
 # _create_config <filepath>
 function _create_config() {
@@ -482,6 +498,7 @@ function _create_loudcomp_node_config() {
 ' > "$filepath"
 }
 
+# END
 
 function _update_output_info_auto() {
     local wpctl_devices_list="$1"
@@ -585,6 +602,7 @@ function _correct_input_gain() {
     echo "$((input_gain + listening_volume - 83))"
 }
 
+# BEGIN set functions
 
 # shellcheck disable=SC2329
 function _set_input_gain() {
@@ -721,6 +739,10 @@ function _set_curve_state() {
     { _send_state; _save_state; } &
 }
 
+# END
+
+# BEGIN socket funcitons
+
 # shellcheck disable=SC2329
 function _start_socket() {
     trap '_stop_socket' EXIT
@@ -778,6 +800,8 @@ function _stop_socket() {
         rm "$runtime_dirpath/socket_pid"
     fi
 }
+
+# END
 
 # runs loudcomp node in background
 function _create_loudcomp_node() {
@@ -845,7 +869,7 @@ function _reload_config() {
     local previous_input_gain new_volume auto_adjust_trigger
 
     # shellcheck disable=SC2034
-    declare -A variables=(
+    declare -A types=(
         [global_input_gain]="integer"
         [listening_volume]="integer"
         [volume_curve_exponent]="integer/float"
@@ -892,10 +916,10 @@ function _reload_config() {
         [highest_volume_limit]=""
         [lowest_volume_limit]=""
     )
-    _source "$config_filepath" variables defaults
+    _source "$config_filepath" types defaults
 
     # shellcheck disable=SC2034
-    declare -A variables=(
+    declare -A types=(
         [output_volume]="integer/float"
         [mute_state]="integer"
         [curve_state]="integer"
@@ -910,7 +934,7 @@ function _reload_config() {
         [raw_input_gain]="1.0"
         [raw_volume]="-10.0"
     )
-    _source "$data_dirpath/state.env" variables defaults
+    _source "$data_dirpath/state.env" types defaults
 
     if [[ "$auto_reload" == true ]]; then
         if [[ -z "${auto_reload_PID:-}" ]]; then
@@ -1114,7 +1138,7 @@ function _start_daemon() {
     exec 3<> "$runtime_dirpath/command_handler"
 
     # shellcheck disable=SC2034
-    declare -A variables=(
+    declare -A types=(
         [global_input_gain]="integer"
         [listening_volume]="integer"
         [volume_curve_exponent]="integer/float"
@@ -1161,11 +1185,11 @@ function _start_daemon() {
         [highest_volume_limit]=""
         [lowest_volume_limit]=""
     )
-    _source "$config_filepath" variables defaults
+    _source "$config_filepath" types defaults
 
 
     # shellcheck disable=SC2034
-    declare -A variables=(
+    declare -A types=(
         [output_volume]="integer/float"
         [mute_state]="integer"
         [curve_state]="integer"
@@ -1180,7 +1204,7 @@ function _start_daemon() {
         [raw_input_gain]="1.0"
         [raw_volume]="-10.0"
     )
-    _source "$data_dirpath/state.env" variables defaults
+    _source "$data_dirpath/state.env" types defaults
 
     _check_pipewire || return "$?"
     _check_sound
@@ -1354,6 +1378,7 @@ function _main() {
         return 1
     fi
 
+    # BEGIN parse command line arguments
 
     # command line handler
     if [[ "$#" -gt 0 ]]; then
@@ -1371,8 +1396,8 @@ function _main() {
                         return 2
                     fi
 
-                    if [[ -e "$2" ]] && [[ ! -f "$2" ]]; then
-                        _print_message "stderr" "No such file" "${BOLD}$2${reset}"
+                    if [[ ! -e "$2" ]] || [[ ! -f "$2" ]]; then
+                        _print_message "stderr" "No such file" "${BOLD}$2${RESET}"
                         return 2
                     fi
 
@@ -1464,6 +1489,7 @@ function _main() {
         done
     fi
 
+    # END
 
     case "${operation:-}" in
         "start-daemon")
