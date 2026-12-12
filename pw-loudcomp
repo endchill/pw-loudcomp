@@ -61,6 +61,7 @@ fi
 
 # END
 
+#TODO * fix changing input gain relatively (XX%{+|-})
 #TODO + separate curve_state and curve_type
 #TODO + add get-volume and get-input-gain
 #TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
@@ -104,7 +105,7 @@ function _help() {
         "    ${GREEN}-v, --verbose${RESET}                   Enables verbose logs" \
         "" \
         "${BOLD}${RED}Arguments:${RESET}" \
-        "    ${YELLOW}2(+/-)${RESET}                          Sets an exact value                         ${CYAN}(volume, input-gain)${RESET}" \
+        "    ${YELLOW}(+/-)2${RESET}                          Sets an exact value                         ${CYAN}(volume, input-gain)${RESET}" \
         "    ${YELLOW}2%(+/-)${RESET}                         Increases or decreases the value relatively ${CYAN}(volume, input-gain)${RESET}" \
         "    ${YELLOW}1/0/toggle${RESET}                      Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}" >& "$file_descriptor"
 }
