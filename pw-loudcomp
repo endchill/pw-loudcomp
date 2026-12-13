@@ -169,12 +169,12 @@ function _source() {
     local -n _types="$2" _defaults="$3"
 
     # shellcheck disable=SC2016
-    if "$BASH" -eu -c '. "$1"' _ "$filepath" &>/dev/null; then
+    if "$BASH" -eu -c 'source "$1"' _ "$filepath" &>/dev/null; then
         # unset the variables if the variable is removed from the new config file
         unset "${!_types[@]}"
 
         # shellcheck disable=SC1090
-        . "$filepath"
+        source "$filepath"
 
         for variable in "${!_types[@]}"; do
             if [[ -v "$variable" ]]; then
@@ -1893,9 +1893,9 @@ function _main() {
         ;;
         "set-volume")
             # shellcheck disable=SC1090
-            if [[ -f "$config_filepath" ]] && . "$config_filepath" &>/dev/null; then
+            if [[ -f "$config_filepath" ]] && source "$config_filepath" &>/dev/null; then
                 # shellcheck disable=SC1090
-                . "$config_filepath"
+                source "$config_filepath"
             else
                 _print_message "stderr" "Unable to source $config_filepath"
                 return 1
@@ -1942,9 +1942,9 @@ function _main() {
         ;;
         "set-mute")
             # shellcheck disable=SC1090
-            if [[ -f "$config_filepath" ]] && . "$config_filepath" &>/dev/null; then
+            if [[ -f "$config_filepath" ]] && source "$config_filepath" &>/dev/null; then
                 # shellcheck disable=SC1090
-                . "$config_filepath"
+                source "$config_filepath"
             else
                 _print_message "stderr" "Unable to source $config_filepath"
                 return 1
