@@ -282,7 +282,7 @@ _check_pipewire() {
 # check if sound can be played and the sound theme that it should use
 _check_sound() {
     # shellcheck disable=SC2154
-    if command -v play >/dev/null; then
+    if command -v play &>/dev/null; then
         sound_available=true
 
         read -r sound_theme < <(kreadconfig6 --file kdeglobals --group Sounds --key Theme 2>/dev/null) || :
@@ -1613,7 +1613,7 @@ _main() {
     builtins=("rm" "mkdir" "mkfifo" "sleep")
 
     for builtin in "${builtins[@]}";do
-        if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" >/dev/null; then
+        if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" &>/dev/null; then
             _print_message "stderr" "Warning failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
         fi
     done
@@ -1794,7 +1794,7 @@ _main() {
     case "${operation:-}" in
         "start-daemon")
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
-                if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service >/dev/null; then
+                if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
                     _print_message "stderr" "Daemon already running via systemd service" "cannot start daemon"
                 else
                     _print_message "stderr" "Daemon already running" "cannot start daemon"
