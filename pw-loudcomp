@@ -1611,7 +1611,7 @@ _stop_daemon() {
 _main() {
     main_pid="$$"
     name="${0##*/}"
-    builtins=("rm" "mkdir" "mkfifo" "sleep")
+    builtins=("mkdir" "mkfifo" "rm" "sleep")
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" &>/dev/null; then
@@ -1650,8 +1650,8 @@ _main() {
     # elif [[ -e "/etc/rc.d" ]]; then
     #     init_system="freebsd_rc"
     else
-        init_system="unknown"
-        _print_message "stderr" "Warning unknown init system, you are in your own managing it"
+        init_system="unsupported"
+        _print_message "stderr" "Warning unsupported init system, you are in your own managing it"
     fi
 
 
