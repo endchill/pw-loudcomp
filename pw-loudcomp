@@ -501,6 +501,274 @@ function _create_loudcomp_node_config() {
 
 # END
 
+# BEGIN completions functions
+
+# shellcheck disable=SC2329
+function _completion_bash() {
+    printf '%s\n' \
+        "_pw-loudcomp() {" \
+        "    local short_config=\"-c\" long_config=\"--config\" is_operator_typed=false is_config_typed=false is_state_typed=false" \
+        "    local current_word=\"\${COMP_WORDS[\$COMP_CWORD]}\"" \
+        "    local previous_word=\"\${COMP_WORDS[\$((COMP_CWORD-1))]}\"" \
+        "    local argument" \
+        "    local -a available_arguments=()" \
+        "    for argument in \"\${COMP_WORDS[@]:1:\${#COMP_WORDS[@]}-2}\"; do" \
+        "        case \"\$argument\" in" \
+        "            \"start-daemon\"|\"create-config\")" \
+        "                is_operator_typed=true" \
+        "            ;;" \
+        "            \"stop-daemon\"|\"start-socket\"|\"stop-socket\"|\"_socket_handler\"|\"reload\"|\"set-input-gain\"|\"set-volume\"|\"set-mute\"|\"set-curve-state\"|\"set\")" \
+        "                is_operator_typed=true" \
+        "                short_config=\"\"" \
+        "                long_config=\"\"" \
+        "            ;;" \
+        "            \"-c\"|\"--config\")" \
+        "                is_config_typed=true" \
+        "            ;;" \
+        "            \"1\"|\"0\"|\"toggle\")" \
+        "                is_state_typed=true" \
+        "            ;;" \
+        "        esac" \
+        "    done" \
+        "    if [[ \"\$is_operator_typed\" == false ]]; then" \
+        "        if [[ -f \"$runtime_dirpath/$name.lock\" ]]; then" \
+        "            [[ \"\$is_config_typed\" == false ]] && available_arguments+=( \"stop-daemon\" \"reload\" \"set-input-gain\" \"set-volume\" \"set-mute\" \"set-curve-state\" \"set\" )" \
+        "        else" \
+        "            available_arguments+=( \"start-daemon\" )" \
+        "        fi" \
+        "        available_arguments+=( \"create-config\" )" \
+        "        if [[ -S \"$runtime_dirpath/state.sock\" ]] && [[ \"\$is_config_typed\" == false ]]; then" \
+        "            available_arguments=( \"\${available_arguments[0]}\" \"stop-socket\" \"\${available_arguments[@]:1}\" )" \
+        "        else" \
+        "            available_arguments=( \"\${available_arguments[0]}\" \"start-socket\" \"\${available_arguments[@]:1}\" )" \
+        "        fi" \
+        "    fi" \
+        "    if [[ \"\$is_state_typed\" == false ]]; then" \
+        "        if [[ \"\$previous_word\" =~ \"set-mute\" ]] || [[ \"\$previous_word\" == \"set-mute-state\" ]]; then" \
+        "            available_arguments+=(\"1\" \"0\" \"toggle\")" \
+        "        fi" \
+        "    fi" \
+        "    if [[ \"\$current_word\" == \"--\"* ]]; then" \
+        "        available_arguments+=( \"--help\" \"\$long_config\" \"--verbose\" )" \
+        "    elif [[ \"\$current_word\" == \"-\" ]]; then" \
+        "        available_arguments+=( \"-h\" \"\$short_config\" \"-v\" )" \
+        "        available_arguments+=( \"--help\" \"\$long_config\" \"--verbose\" )" \
+        "    elif [[ \"\$current_word\" == \"-\"* ]]; then" \
+        "        available_arguments+=( \"-h\" \"\$short_config\" \"-v\" )" \
+        "    fi" \
+        "    if [[ \"\$previous_word\" == \"-c\" ]] || [[ \"\$previous_word\" == \"--config\" ]]; then" \
+        "        [[ \"\$current_word\" == \"=\" ]] && current_word=\"\";" \
+        "        mapfile -t COMPREPLY < <(compgen -f -- \"\$current_word\")" \
+        "    else" \
+        "        mapfile -t COMPREPLY < <(compgen -W \"\${available_arguments[*]}\" -- \"\$current_word\")" \
+        "    fi" \
+        "}" \
+        "complete -o nosort -F _pw-loudcomp pw-loudcomp"
+}
+
+# shellcheck disable=SC2329
+# shellcheck disable=SC2086
+function _completion_zsh() {
+    printf '%s\n' \
+        "#compdef pw-loudcomp" \
+        "_pw-loudcomp() {" \
+        "    local is_operator_typed=false disable_config=false is_config_typed=false is_state_typed=false" \
+        "    local argument state" \
+        "    local -a available_arguments options" \
+        "    for argument in \"\${(@)words[2,CURRENT-1]}\"; do" \
+        "        case \"\$argument\" in" \
+        "            \"start-daemon\"|\"create-config\")" \
+        "                is_operator_typed=true" \
+        "            ;;" \
+        "            \"stop-daemon\"|\"start-socket\"|\"stop-socket\"|\"_socket_handler\"|\"reload\"|\"set-input-gain\"|\"set-volume\"|\"set-mute\"|\"set-curve-state\"|\"set\")" \
+        "                is_operator_typed=true" \
+        "                disable_config=true" \
+        "            ;;" \
+        "            \"-c\"|\"--config\")" \
+        "                is_config_typed=true" \
+        "            ;;" \
+        "            \"1\"|\"0\"|\"toggle\")" \
+        "                is_state_typed=true" \
+        "            ;;" \
+        "        esac" \
+        "    done" \
+        "    options=(" \
+        "        \"(- *)\"{-h,--help}\"[Displays this help message]\"" \
+        "        {-v,--verbose}\"[Enables verbose logs]\"" \
+        "    )" \
+        "    [[ \"\$disable_config\" == false ]] && options+=( \"(-c --config -h --help stop-daemon start-socket stop-socket _socket_handler reload set-input-gain set-volume set-mute set-curve-state set)\"{-c,--config}\"[Sets a custom config filepath]:config file:_files\" )" \
+        "    _arguments -s \$options \"*:argument:->args\"" \
+        "    source \"/home/endchill/.local/share/pw-loudcomp/state.env\"" \
+        "    if (( mute_state == 0 )); then" \
+        "        _mute_state=\"mute\"" \
+        "    else" \
+        "        _mute_state=\"unmute\"" \
+        "    fi" \
+        "    if (( curve_state == 0 )); then" \
+        "        _curve_state=\"compensated\"" \
+        "    else" \
+        "        _curve_state=\"uncompensated\"" \
+        "    fi" \
+        "    if [[ \"\$state\" == args ]]; then" \
+        "        if [[ \"\$is_operator_typed\" == false ]] &&; then" \
+        "            available_arguments=( \"create-config:Creates a configuration file\" )" \
+        "            if [[ -f \"$runtime_dirpath/$name.lock\" ]]; then" \
+        "                [[ \"\$is_config_typed\" == false ]] && available_arguments+=(" \
+        "                    \"stop-daemon:Stops the daemon\"" \
+        "                    \"reload:Reloads the configuration\"" \
+        "                    \"set:Directly sets a value for any LSP loudness compensation symbol parameter\"" \
+        "                    \"set-curve-state:Specifies whether to enable or disable the correction curve\"" \
+        "                    \"set-mute:Specifies whether to mute or unmute the output device\"" \
+        "                    \"set-volume:Sets a volume value or increases or decreases it\"" \
+        "                    \"set-input-gain:Sets an input gain value or increases or decreases it\"" \
+        "                )" \
+        "            else" \
+        "                available_arguments+=( \"start-daemon:Starts the daemon\" )" \
+        "            fi" \
+        "            if [[ -S \"$runtime_dirpath/state.sock\" ]] && [[ \"\$is_config_typed\" == false ]]; then" \
+        "                available_arguments+=( \"stop-socket:Stops the socket\" )" \
+        "            else" \
+        "                available_arguments+=( \"start-socket:Starts the socket\" )" \
+        "            fi" \
+        "            _describe -V \"operation\" available_arguments" \
+        "        elif [[ \$words[CURRENT-1] == \"set-mute\" ]]; then" \
+        "            local -a mute_states=(" \
+        "                \"0:Unmute\"" \
+        "                \"1:Mute\"" \
+        "                \"toggle:Toggle mute (\$_mute_state)\"" \
+        "            )" \
+        "            _describe -V \"state\" mute_states" \
+        "        elif [[ \$words[CURRENT-1] == \"set-curve-state\" ]]; then" \
+        "            local -a curve_states=(" \
+        "                \"0:Compensated\"" \
+        "                \"1:Uncompensated\"" \
+        "                \"toggle:Toggle curve (\$_curve_state)\"" \
+        "            )" \
+        "            _describe -V \"state\" curve_states" \
+        "        fi" \
+        "    fi" \
+        "}" \
+        "compdef _pw-loudcomp pw-loudcomp"
+}
+
+# shellcheck disable=SC2329
+# shellcheck disable=SC2016
+function _completion_fish() {
+    printf '%s\n' \
+        "function __pw_loudcomp_daemon_running" \
+        "    test -f \"$runtime_dirpath/$name.lock\"" \
+        "end" \
+        "function __pw_loudcomp_socket_running" \
+        "    test -S \"$runtime_dirpath/state.sock\"" \
+        "end" \
+        "function __pw_loudcomp_use_subcommand" \
+        "    set -l tokens (commandline -opc)" \
+        "    set -e tokens[1]" \
+        "    set -l skip 0" \
+        "    for token in \$tokens" \
+        "        if test \$skip -eq 1" \
+        "            set skip 0" \
+        "            continue" \
+        "        end" \
+        "        switch \$token" \
+        "            case -c --config" \
+        "                set skip 1" \
+        "            case \"-*\"" \
+        "                continue" \
+        "            case \"*\"" \
+        "                return 1" \
+        "        end" \
+        "    end" \
+        "    return 0" \
+        "end" \
+        "function __pw_loudcomp_has_operation" \
+        "    set -l tokens (commandline -opc)" \
+        "    set -e tokens[1]" \
+        "    for token in \$tokens" \
+        "        switch \$token" \
+        "            case start-daemon create-config stop-daemon start-socket stop-socket _socket_handler reload set-input-gain set-volume set-mute set-curve-state set" \
+        "                return 0" \
+        "        end" \
+        "    end" \
+        "    return 1" \
+        "end" \
+        "function __pw_loudcomp_allow_operation" \
+        "    set -l tokens (commandline -opc)" \
+        "    set -e tokens[1]" \
+        "    for token in \$tokens" \
+        "        switch \$token" \
+        "            case -c --config" \
+        "                return 1" \
+        "        end" \
+        "    end" \
+        "    return 0" \
+        "end" \
+        "function __pw_loudcomp_allow_config" \
+        "    set -l tokens (commandline -opc)" \
+        "    set -e tokens[1]" \
+        "    for token in \$tokens" \
+        "        switch \$token" \
+        "            case stop-daemon start-socket stop-socket _socket_handler reload set-input-gain set-volume set-mute set-curve-state set" \
+        "                return 1" \
+        "        end" \
+        "    end" \
+        "    return 0" \
+        "end" \
+        "function __pw_loudcomp_complete_mute_toggle" \
+        "    if test -f \"$data_dirpath/state.env\"" \
+        "        while read -l line" \
+        "            set -l match (string match -r '^mute_state=(.*)\$' -- \"\$line\")" \
+        "            if test (count \$match) -eq 2" \
+        "                set mute_state \"\$match[2]\"" \
+        "            end" \
+        "        end < \"$data_dirpath/state.env\"" \
+        "    end" \
+        "    if test -n \"\$mute_state\"; and test \"\$mute_state\" -eq 0" \
+        "        echo -e \"toggle\\tToggle mute (mute)\"" \
+        "    else" \
+        "        echo -e \"toggle\\tToggle mute (unmute)\"" \
+        "    end" \
+        "end" \
+        "function __pw_loudcomp_complete_curve_toggle" \
+        "    if test -f \"$data_dirpath/state.env\"" \
+        "        while read -l line" \
+        "            set -l match (string match -r '^curve_state=(.*)\$' -- \"\$line\")" \
+        "            if test (count \$match) -eq 2" \
+        "                set curve_state \"\$match[2]\"" \
+        "            end" \
+        "        end < \"$data_dirpath/state.env\"" \
+        "    end" \
+        "    if test -n \"\$curve_state\"; and test \"\$curve_state\" -eq 0" \
+        "        echo -e \"toggle\\tToggle curve (compensated)\"" \
+        "    else" \
+        "        echo -e \"toggle\\tToggle curve (uncompensated)\"" \
+        "    end" \
+        "end" \
+        "complete -f -c \"pw-loudcomp\"  -k -d \"Loudness Compensation for Pipewire\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\" -a \"set\"             -d \"Directly sets a value for any LSP loudness compensation symbol parameter\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\" -a \"set-curve-state\" -d \"Specifies whether to enable or disable the correction curve\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\" -a \"set-mute\"        -d \"Specifies whether to mute or unmute the output device\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\" -a \"set-volume\"      -d \"Sets a volume value or increases or decreases it\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\" -a \"set-input-gain\"  -d \"Sets an input gain value or increases or decreases it\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation\"                                       -a \"create-config\" -d \"Creates a configuration file\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\"     -a \"reload\"        -d \"Reloads the configuration\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_socket_running; and __pw_loudcomp_allow_operation\"     -a \"stop-socket\"   -d \"Stops the socket\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and not __pw_loudcomp_socket_running; and __pw_loudcomp_allow_operation\" -a \"start-socket\"  -d \"Starts the socket\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and __pw_loudcomp_daemon_running; and __pw_loudcomp_allow_operation\"     -a \"stop-daemon\"   -d \"Stops the daemon\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_use_subcommand; and not __pw_loudcomp_has_operation; and not __pw_loudcomp_daemon_running\" -a \"start-daemon\"  -d \"Starts the daemon\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-mute\" -a \"0\" -d \"Unmute\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-mute\" -a \"1\" -d \"Mute\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-mute\" -a \"(__pw_loudcomp_complete_mute_toggle)\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-curve-state\" -a \"0\" -d \"Uncompensated\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-curve-state\" -a \"1\" -d \"Compensated\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-curve-state\" -a \"(__pw_loudcomp_complete_curve_toggle)\"" \
+        "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_allow_config\" -s \"c\" -l \"config\" -d \"Sets a custom config filepath\" -r -a \"(__fish_complete_path (commandline -ct))\"" \
+        "complete -c \"pw-loudcomp\" -k -s \"h\" -l \"help\"    -d \"Displays this help message\"" \
+        "complete -c \"pw-loudcomp\" -k -s \"v\" -l \"verbose\" -d \"Enables verbose logs\""
+}
+
+# END
+
 function _update_output_info_auto() {
     local wpctl_devices_list="$1"
 
@@ -1116,21 +1384,14 @@ function _start_daemon() {
     trap '_clean_up; exit 143' TERM
     trap 'printf "Pipewire exited\n"; _clean_up; exit 1' USR1 # exit when pipewire (loudcomp device process) fails or exits
 
-
     # shellcheck disable=SC2174
     [[ ! -d "$runtime_dirpath" ]] && mkdir -p -m 700 "$runtime_dirpath"
     [[ ! -d "$data_dirpath"    ]] && mkdir -p "$data_dirpath"
-
-    if [[ ! -f "$config_filepath" ]]; then
-        _create_config "$config_filepath"
-        _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}$config_filepath${RESET}, edit config for the most accurate results"
-    fi
 
     [[ ! -f "$data_dirpath/state.env"             ]] && _create_state_file "$data_dirpath/state.env"
     [[ ! -f "$data_dirpath/node_ready.lua"        ]] && _create_node_ready_script "$data_dirpath/node_ready.lua" "$loudcomp_node_description"
     [[ ! -f "$data_dirpath/get_new_device_id.lua" ]] && _create_device_watcher_script "$data_dirpath/get_new_device_id.lua" "$loudcomp_node_description"
     [[ ! -f "$data_dirpath/loudcomp_node.conf"    ]] && _create_loudcomp_node_config "$data_dirpath/loudcomp_node.conf" "$loudcomp_node_description"
-
 
     # shellcheck disable=SC2115
     [[ -d "$runtime_dirpath" ]] && rm "$runtime_dirpath"/!(state.sock|socket_pid) 2>/dev/null || :
@@ -1384,134 +1645,132 @@ function _main() {
     # BEGIN parse command line arguments
 
     # command line handler
-    if [[ "$#" -gt 0 ]]; then
-        while [[ "$#" -gt 0 ]]; do
-            case "${1:-}" in
-                "--")
-                    shift
-                    break
-                ;;
-                "--help"|"--config"|"--verbose")
-                    # converting long options to short options to have all logic in one place
-                    short_option="${1:1:2}"
-                    shift
-                    set -- "$short_option" "$@"
-                ;;
-                "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
-                    if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
-                        printf '\n'
-                        _help "stderr"
-                        return 2
-                    fi
+    while [[ "$#" -gt 0 ]]; do
+        case "${1:-}" in
+            "--")
+                shift
+                break
+            ;;
+            "--help"|"--config"|"--verbose")
+                # converting long options to short options to have all logic in one place
+                short_option="${1:1:2}"
+                shift
+                set -- "$short_option" "$@"
+            ;;
+            "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
+                if [[ -n "${operation:-}" ]]; then
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    printf '\n'
+                    _help "stderr"
+                    return 2
+                fi
 
-                    operation="$1"
-                    shift
-                ;;
-                "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
-                    if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
-                        printf '\n'
-                        _help "stderr"
-                        return 2
-                    fi
+                operation="$1"
+                shift
+            ;;
+            "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
+                if [[ -n "${operation:-}" ]]; then
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    printf '\n'
+                    _help "stderr"
+                    return 2
+                fi
 
+                if [[ -z "${2:-}" ]]; then
+                    _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' value not specified"
+                    _help "stderr"
+                    return 2
+                fi
+
+                operation="$1"
+                set_value="$2"
+                shift 2
+            ;;
+            "set")
+                if [[ -n "${operation:-}" ]]; then
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    printf '\n'
+                    _help "stderr"
+                    return 2
+                fi
+
+                if [[ -z "${3:-}" ]]; then
                     if [[ -z "${2:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$operation${RESET}' value not specified"
-                        _help "stderr"
-                        return 2
-                    fi
-
-                    operation="$1"
-                    set_value="$2"
-                    shift 2
-                ;;
-                "set")
-                    if [[ -n "${operation:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
-                        printf '\n'
-                        _help "stderr"
-                        return 2
-                    fi
-
-                    if [[ -z "${3:-}" ]]; then
-                        if [[ -z "${2:-}" ]]; then
-                            _print_message "stderr" "Invalid argument" "command '$1' values not specified"
-                        else
-                            _print_message "stderr" "Invalid argument" "command '$1' second value not specified"
-                        fi
-
-                        printf '\n'
-                        _help "stderr"
-                        return 2
-                    fi
-
-                    operation="$1"
-                    set_first_value="$2"
-                    set_second_value="$3"
-                    shift 3
-                ;;
-                "_completion_bash"|"_completion_zsh"|"_completion_fish")
-                    $1
-                    return 0
-                ;;
-                -?*)
-                    # processing short option/bundled options
-                    options="${1#-}"
-
-                    if (( ${#options} > 0 )); then
-                        for ((i=0; i < ${#options}; ++i)); do
-                            case "${options:i:1}" in
-                                "h")
-                                    _help "stdout"
-                                    return 0
-                                ;;
-                                "c")
-                                    if [[ -z "${2:-}" ]]; then
-                                        _print_message "stderr" "Invalid argument" "option value not specified"
-                                        printf '\n'
-                                        _help "stderr"
-                                        return 2
-                                    fi
-
-                                    if [[ ! -e "$2" ]] || [[ ! -f "$2" ]]; then
-                                        _print_message "stderr" "No such file" "${BOLD}$2${RESET}"
-                                        return 2
-                                    fi
-
-                                    config_filepath="$(_realpath "$2")"
-                                    config_dirpath="${config_filepath%/*}"
-
-                                    shift 2
-                                ;;
-                                "v")
-                                    verbose=true
-                                    shift
-                                ;;
-                            esac
-                        done
+                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' values not specified"
                     else
-                        _print_message "stderr" "Invalid argument" "unknown option '$1'"
-                        printf '\n'
-                        _help "stderr"
-                        return 2
+                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' second value not specified"
                     fi
-                ;;
-                "")
-                    _print_message "stderr" "Invalid argument" "subcommand not specified"
+
                     printf '\n'
                     _help "stderr"
                     return 2
-                ;;
-                *)
-                    _print_message "stderr" "Invalid argument" "unknown subcommand '$1'"
+                fi
+
+                operation="$1"
+                set_first_value="$2"
+                set_second_value="$3"
+                shift 3
+            ;;
+            "_completion_bash"|"_completion_zsh"|"_completion_fish")
+                $1
+                return 0
+            ;;
+            -?*)
+                # processing short option/bundled options
+                options="${1#-}"
+
+                if (( ${#options} > 0 )); then
+                    for ((i=0; i < ${#options}; ++i)); do
+                        case "${options:i:1}" in
+                            "h")
+                                _help "stdout"
+                                return 0
+                            ;;
+                            "c")
+                                if [[ -z "${2:-}" ]]; then
+                                    _print_message "stderr" "Invalid argument" "option value not specified"
+                                    printf '\n'
+                                    _help "stderr"
+                                    return 2
+                                fi
+
+                                if [[ -d "$2" ]]; then
+                                    _print_message "stderr" "Is a directory" "${BOLD}$2${RESET}"
+                                    return 2
+                                fi
+
+                                config_filepath="$(_realpath "$2")"
+                                config_dirpath="${config_filepath%/*}"
+
+                                shift 2
+                            ;;
+                            "v")
+                                verbose=true
+                                shift
+                            ;;
+                        esac
+                    done
+                else
+                    _print_message "stderr" "Invalid argument" "unknown option '$1'"
                     printf '\n'
                     _help "stderr"
                     return 2
-                ;;
-            esac
-        done
-    fi
+                fi
+            ;;
+            "")
+                _print_message "stderr" "Invalid argument" "subcommand not specified"
+                printf '\n'
+                _help "stderr"
+                return 2
+            ;;
+            *)
+                _print_message "stderr" "Invalid argument" "unknown subcommand '$1'"
+                printf '\n'
+                _help "stderr"
+                return 2
+            ;;
+        esac
+    done
 
     # END
 
@@ -1526,6 +1785,11 @@ function _main() {
 
                 return 1
             else
+                if [[ ! -f "$config_filepath" ]]; then
+                    _create_config "$config_filepath"
+                    _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}$config_filepath${RESET}, edit config for the most accurate results"
+                fi
+
                 _start_daemon
                 return "$?"
             fi
