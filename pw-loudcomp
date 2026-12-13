@@ -305,7 +305,8 @@ _check_sound() {
 
 # check if config file exists or not then ask to create or overwrite
 _check_config() {
-    trap "printf '\nOperation cancelled\n'; exit 130" INT TERM
+    trap "printf '\nOperation cancelled\n'; exit 130" INT
+    trap "printf '\nOperation terminated\n'; exit 143" TERM
 
     if [[ -f "$config_filepath" ]]; then
         printf $'Found file at \'%b%s%b\'\n' "$BOLD" "$config_filepath" "$RESET"
