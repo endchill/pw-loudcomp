@@ -1571,7 +1571,7 @@ _start_daemon() {
     [[ "${auto_switch:-}" == true ]] && _start_auto_switch
 
 
-    [[ "${is_systemd_used:-}" == true ]] && systemd-notify --ready 2>/dev/null || :
+    [[ "$init_system" == "systemd" ]] && systemd-notify --ready 2>/dev/null || :
 
     _print_log "info" "daemon is ${GREEN}running${RESET}"
 
@@ -1614,7 +1614,7 @@ _main() {
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" >/dev/null; then
-            _print_message "stderr" "Failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
+            _print_message "stderr" "Warning failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
         fi
     done
 
@@ -1636,7 +1636,22 @@ _main() {
     loudcomp_node_name="${loudcomp_node_description// /-}"
     loudcomp_node_name="${loudcomp_node_name,,}"
 
-    [[ -e "/run/systemd/system" ]] && is_systemd_used=true
+    if [[ -e "/run/systemd/system" ]]; then
+        init_system="systemd"
+    # elif [[ -e "/run/openrc" ]]; then
+    #     init_system="openrc"
+    # elif [[ -e "/run/runit" ]]; then
+    #     init_system="runit"
+    # elif [[ -e "/etc/dinit.d" ]]; then
+    #     init_system="dinit"
+    # elif [[ -e "/run/s6" ]]; then
+    #     init_system="s6"
+    # elif [[ -e "/etc/rc.d" ]]; then
+    #     init_system="freebsd_rc"
+    else
+        init_system="unknown"
+        _print_message "stderr" "Warning unknown init system, you are in your own managing it"
+    fi
 
 
     if [[ -z "${PIPEWIRE_RUNTIME_DIR:-}" ]] && [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
@@ -1779,7 +1794,7 @@ _main() {
     case "${operation:-}" in
         "start-daemon")
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
-                if [[ "${is_systemd_used:-}" == true ]] && systemctl --user is-active pw-loudcompd.service >/dev/null; then
+                if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service >/dev/null; then
                     _print_message "stderr" "Daemon already running via systemd service" "cannot start daemon"
                 else
                     _print_message "stderr" "Daemon already running" "cannot start daemon"
@@ -1798,7 +1813,7 @@ _main() {
         ;;
         "stop-daemon")
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
-                if [[ -t 0 ]] && [[ "${is_systemd_used:-}" == true ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
+                if [[ -t 0 ]] && [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
                     systemctl --user stop pw-loudcompd.service
                     _print_message "stdout" "daemon has been stopped via systemd service"
                     return 0
@@ -1820,7 +1835,7 @@ _main() {
 
                     sleep 1s
 
-                    [[ "${is_systemd_used:-}" == true ]] && systemd-notify --stopping &>/dev/null || :
+                    [[ "$init_system" == "systemd" ]] && systemd-notify --stopping &>/dev/null || :
 
                     return 0
                 fi
@@ -1830,7 +1845,7 @@ _main() {
             fi
         ;;
         "start-socket")
-            if [[ "${is_systemd_used:-}" == true ]] && systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
+            if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
                 _print_message "stderr" "Socket already running via systemd socket" "cannot start socket"
                 return 1
             else
@@ -1844,7 +1859,7 @@ _main() {
             fi
         ;;
         "stop-socket")
-            if [[ "${is_systemd_used:-}" == true ]]; then
+            if [[ "$init_system" == "systemd" ]]; then
                 if systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
                     systemctl --user stop pw-loudcomp-socket.socket
                     _print_message "stdout" "socket has been stopped via systemd socket"
