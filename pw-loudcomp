@@ -5,7 +5,7 @@
 
 # These lines are used by chemability for checking commands/builtins availability https://github.com/endchill/chemability
 #CHEMA_REQ sleep
-#CHEMA_OPT getent;Fallback if HOME was unset, id;Fallback if USER was unset, qdbus6;For KDE OSD integration, socat;Used to handle the socket, sox;For playing sound when volume changes
+#CHEMA_OPT qdbus6;For KDE OSD integration, socat;Used to handle the socket, sox;For playing sound when volume changes
 #CHEMA_OPT_BLT rm;Builtin replacment for system rm, id;Builtin replacment for system id, mkdir;Builtin replacment for system mkdir, mkfifo;Builtin replacment for system mkfifo, sleep;Builtin replacment for system sleep
 #CHEMA_END
 
@@ -1608,8 +1608,9 @@ _stop_daemon() {
 
 # enable builtins, set main variables, check variables, parse arguments
 _main() {
+    main_pid="$$"
     name="${0##*/}"
-    builtins=("rm" "id" "mkdir" "mkfifo" "sleep")
+    builtins=("rm" "mkdir" "mkfifo" "sleep")
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" >/dev/null; then
@@ -1618,11 +1619,8 @@ _main() {
     done
 
 
-    [[ -z "${USER:-}" ]] && USER="$(id -run 2>/dev/null)"
-    [[ -z "${HOME:-}" ]] && IFS=':' read -r _ _ _ _ _ HOME _ < <(getent passwd "$USER")
-    [[ -z "${HOME:-}" ]] && { _print_message "stderr" "Unbound variable" "cannot read 'HOME'"; return 1; }
+    [[ -z "${HOME:-}" ]] && HOME=~
 
-    main_pid="$$"
     config_dirpath="${XDG_CONFIG_HOME:-"$HOME/.config"}/$name"
     data_dirpath="${XDG_DATA_HOME:-"$HOME/.local/share"}/$name"
     config_filepath="$config_dirpath/settings.env"
