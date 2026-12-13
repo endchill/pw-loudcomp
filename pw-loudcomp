@@ -5,7 +5,7 @@
 
 # These lines are used by chemability for checking commands/builtins availability https://github.com/endchill/chemability
 #CHEMA_REQ sleep
-#CHEMA_OPT getent;Fallback if HOME was unset, id;Fallback if USER was unset, socat;Used to handle the socket, sox;For playing sound when volume changes
+#CHEMA_OPT getent;Fallback if HOME was unset, id;Fallback if USER was unset, qdbus6;For KDE OSD integration, socat;Used to handle the socket, sox;For playing sound when volume changes
 #CHEMA_OPT_BLT rm;Builtin replacment for system rm, id;Builtin replacment for system id, mkdir;Builtin replacment for system mkdir, mkfifo;Builtin replacment for system mkfifo, sleep;Builtin replacment for system sleep
 #CHEMA_END
 
@@ -306,12 +306,12 @@ function _check_config() {
     trap "printf '\nOperation cancelled\n'; exit 130" INT TERM
 
     if [[ -f "$config_filepath" ]]; then
-        printf 'Found config at %c%b%s%b%c\n' "'" "$BOLD" "$config_filepath" "$RESET" "'"
+        printf $'Found file at \'%b%s%b\'\n' "$BOLD" "$config_filepath" "$RESET"
         printf 'Do you want to overwrite it? [%by%b/%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
         read -r answer
         if [[ "$answer" =~ ^[Yy]$ ]]; then
             _create_config "$config_filepath"
-            printf 'Config created at %c%b%s%b%c\n' "'" "$GREEN" "$config_filepath" "$RESET" "'"
+            printf $'Config created at \'%b%s%b\'\n' "$GREEN" "$config_filepath" "$RESET"
             printf 'Please edit the config to have the most accurate results\n'
         else
             printf 'OK!\n'
@@ -322,7 +322,7 @@ function _check_config() {
         read -r answer
         if [[ ! "$answer" =~ ^[Nn]$ ]]; then
             _create_config "$config_filepath"
-            printf 'Config created at %c%b%s%b%c\n' "'" "$GREEN" "$config_filepath" "$RESET" "'"
+            printf $'Config created at \'%b%s%b\'\n' "$GREEN" "$config_filepath" "$RESET"
             printf 'Please edit the config to have the most accurate results\n'
         else
             printf 'OK!\n'
@@ -331,21 +331,21 @@ function _check_config() {
     fi
 }
 
-# BEGIN files
+# BEGIN create file functions
 
 # _create_config <filepath>
 function _create_config() {
     local filepath="$1"
 
     printf \
-'# See %cman 5 pw-loudcomp%c for more infomation
+'# See '\''man 5 pw-loudcomp'\'' for more infomation
 
 global_input_gain=-12 # dB
 listening_volume=83 # dB SPL
 volume_curve_exponent=2.5 # integer|float
 
 # <device_name>_input_gain=<device_specific_gain>
-# replace %c.%c and %c-%c with %c_%c in <device_name>
+# replace '\''.'\'' and '\''-'\'' with '\''_'\'' in <device_name>
 
 processing_mode=1 # 0|1
 fft_quality=1 # 0-6
@@ -369,7 +369,7 @@ highest_input_gain_limit= # dB|empty
 lowest_input_gain_limit= # dB|empty
 highest_volume_limit= # percentage|empty
 lowest_volume_limit= # percentage|empty
-' "'" "'" "'" "'" "'" "'" "'" "'" > "$filepath"
+' > "$filepath"
 }
 
 
