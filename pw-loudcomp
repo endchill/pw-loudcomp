@@ -6,7 +6,7 @@
 # These lines are used by chemability for checking commands/builtins availability https://github.com/endchill/chemability
 #CHEMA_REQ sleep
 #CHEMA_OPT qdbus6;For KDE OSD integration, socat;Used to handle the socket, sox;For playing sound when volume changes
-#CHEMA_OPT_BLT rm;Builtin replacment for system rm, id;Builtin replacment for system id, mkdir;Builtin replacment for system mkdir, mkfifo;Builtin replacment for system mkfifo, sleep;Builtin replacment for system sleep
+#CHEMA_OPT_BLT rm;Builtin replacement for system rm, id;Builtin replacement for system id, mkdir;Builtin replacement for system mkdir, mkfifo;Builtin replacement for system mkfifo, sleep;Builtin replacement for system sleep
 #CHEMA_END
 
 
