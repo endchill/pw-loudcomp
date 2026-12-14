@@ -62,7 +62,7 @@ fi
 # END
 
 #TODO * fix changing input gain relatively (XX%{+|-})
-#TODO + separate curve_state and curve_type
+#TODO + try optimizing _source()
 #TODO + add get-volume and get-input-gain
 #TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
 #TODO + add deciBel mode to switch from integer percentage to float dBFS
@@ -383,7 +383,7 @@ _create_state_file() {
     printf \
 'output_volume=
 mute_state=0
-curve_state=4
+curve_state=1
 raw_input_gain=
 raw_volume=-47
 ' > "$filepath"
@@ -829,7 +829,7 @@ _send_state() {
         [[ -p "$fifo_filepath" && "$fifo_filepath" != "$runtime_dirpath/command_handler" ]] || continue
 
         # shellcheck disable=SC2059
-        printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "isDeviceInputGain": %s, "volume": %d, "muteState": %d, "curveState": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
+        printf '{ "outputID": %d, "globalInputGain": %d, "appliedInputGain": %d, "isDeviceInputGain": %s, "volume": %d, "muteState": %d, "curveState": %d, "curveType": %d, "listeningVolume": %d, "highestInputGainLimit": %s, "lowestInputGainLimit": %s, "highestVolumeLimit": %d, "lowestVolumeLimit": %d }\n' \
             "$output_id" \
             "$global_input_gain" \
             "$((applied_input_gain - (listening_volume - 83)))" \
@@ -837,6 +837,7 @@ _send_state() {
             "$volume" \
             "$mute_state" \
             "$curve_state" \
+            "$curve" \
             "$listening_volume" \
             "${highest_input_gain_limit:-null}" \
             "${lowest_input_gain_limit:-null}" \
@@ -994,20 +995,25 @@ _set_mute_state() {
 
 # shellcheck disable=SC2329
 _set_curve_state() {
-    if [[ "$1" == "toggle" ]]; then
-        if [[ "$curve_state" -eq "$curve" ]]; then
+    local value="$1"
+
+    if [[ "$value" == "toggle" ]]; then
+        if [[ "$curve_state" -eq 1 ]]; then
             curve_state=0
         else
-            curve_state="$curve"
+            curve_state=1
         fi
-    elif [[ "$1" -eq 1 ]]; then
-        curve_state="$curve"
+    elif [[ "$value" -eq 1 ]]; then
+        curve_state=1
     else
         curve_state=0
     fi
 
-
-    _pwcli_set_param 2 '{ "params": [ "loudcomp:std", %s ] }' "$curve_state"
+    if [[ "$curve_state" -eq 1 ]]; then
+        _pwcli_set_param 2 '{ "params": [ "loudcomp:std", %s ] }' "$curve"
+    else
+        _pwcli_set_param 2 '{ "params": [ "loudcomp:std", %s ] }' "$curve_state"
+    fi
     { _send_state; _save_state; } &
 }
 
@@ -1202,7 +1208,7 @@ _reload_config() {
     declare -A defaults=(
         [output_volume]="0.5"
         [mute_state]="0"
-        [curve_state]="4"
+        [curve_state]="1"
         [raw_input_gain]="1.0"
         [raw_volume]="-10.0"
     )
@@ -1467,7 +1473,7 @@ _start_daemon() {
     declare -A defaults=(
         [output_volume]="0.5"
         [mute_state]="0"
-        [curve_state]="4"
+        [curve_state]="1"
         [raw_input_gain]="1.0"
         [raw_volume]="-10.0"
     )
@@ -1549,15 +1555,27 @@ _start_daemon() {
     _connect_nodes
 
 
-    _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %f, "loudcomp:mode", %d, "loudcomp:fft", %d, "loudcomp:approx", %d, "loudcomp:std", %d, "loudcomp:hclip", %d, "loudcomp:hcrange", %d, "loudcomp:volume", %f ] }' \
-        "$raw_input_gain" \
-        "$processing_mode" \
-        "$fft_quality" \
-        "$iir_approx" \
-        "$curve_state" \
-        "$is_clipping" \
-        "$clipping_range" \
-        "$raw_volume"
+    if [[ "$curve_state" -eq 1 ]]; then
+        _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %f, "loudcomp:mode", %d, "loudcomp:fft", %d, "loudcomp:approx", %d, "loudcomp:std", %d, "loudcomp:hclip", %d, "loudcomp:hcrange", %d, "loudcomp:volume", %f ] }' \
+            "$raw_input_gain" \
+            "$processing_mode" \
+            "$fft_quality" \
+            "$iir_approx" \
+            "$curve" \
+            "$is_clipping" \
+            "$clipping_range" \
+            "$raw_volume"
+    else
+        _pwcli_set_param 2 '{ "params": [ "loudcomp:input", %f, "loudcomp:mode", %d, "loudcomp:fft", %d, "loudcomp:approx", %d, "loudcomp:std", %d, "loudcomp:hclip", %d, "loudcomp:hcrange", %d, "loudcomp:volume", %f ] }' \
+            "$raw_input_gain" \
+            "$processing_mode" \
+            "$fft_quality" \
+            "$iir_approx" \
+            "$curve_state" \
+            "$is_clipping" \
+            "$clipping_range" \
+            "$raw_volume"
+    fi
 
 
     wpctl set-default "$loudcomp_node_id"
