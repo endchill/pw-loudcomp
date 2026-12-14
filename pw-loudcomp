@@ -507,7 +507,7 @@ _create_loudcomp_node_config() {
 # BEGIN completions functions
 
 # shellcheck disable=SC2329
-_completion_bash() {
+_bash_completion() {
     printf '%s\n' \
         "_pw-loudcomp() {" \
         "    local short_config=\"-c\" long_config=\"--config\" is_operator_typed=false is_config_typed=false is_state_typed=false" \
@@ -571,7 +571,7 @@ _completion_bash() {
 
 # shellcheck disable=SC2329
 # shellcheck disable=SC2086
-_completion_zsh() {
+_zsh_completion() {
     printf '%s\n' \
         "#compdef pw-loudcomp" \
         "_pw-loudcomp() {" \
@@ -656,7 +656,7 @@ _completion_zsh() {
 
 # shellcheck disable=SC2329
 # shellcheck disable=SC2016
-_completion_fish() {
+_fish_completion() {
     printf '%s\n' \
         "function __pw_loudcomp_daemon_running" \
         "    test -f \"$runtime_dirpath/$name.lock\"" \
@@ -1729,7 +1729,7 @@ _main() {
                 set_second_value="$3"
                 shift 3
             ;;
-            "_completion_bash"|"_completion_zsh"|"_completion_fish")
+            "_bash_completion"|"_zsh_completion"|"_fish_completion")
                 $1
                 return 0
             ;;
