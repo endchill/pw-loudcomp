@@ -5,11 +5,21 @@
 
 # These lines are used by chemability for checking commands/builtins availability https://github.com/endchill/chemability
 #CHEMA_OPT mandb;For updating man database
-#CHEMA_OPT_BLT chmod;Builtin replacment for system chmod, rm;Builtin replacment for system rm, mkdir;Builtin replacment for system mkdir
-#CHEMA_CMD_apt_install awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber, jq
-#CHEMA_CMD_dnf_install awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber, jq
-#CHEMA_CMD_paru_-S_--needed_--noconfirm awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber, jq
+#CHEMA_OPT_BLT chmod;Builtin replacement for system chmod, rm;Builtin replacement for system rm, mkdir;Builtin replacement for system mkdir
+#CHEMA_CMD_apt_install awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber
+#CHEMA_CMD_dnf_install awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber
+#CHEMA_CMD_paru_-S_--needed_--noconfirm awk, inotify-tools, lsp-plugins-lv2, pipewire, socat, sox, wireplumber
 #CHEMA_END
+
+# make debug mode 'bash -x|set -x' message pretty
+# shellcheck disable=SC2154
+PS4=""
+# function_name > nested_function_name >
+PS4+=$'$(if [[ -n "${FUNCNAME:-}" ]]; then for ((i = ${#FUNCNAME[@]} - 2; i >= 0; --i)); do echo -en "\\033[35m${FUNCNAME[$i]}\\033[0m"; if [[ "$i" -ne 0 ]]; then echo -n " > "; fi; done; echo ": "; fi)'
+# previous command exit code
+PS4+='\033[31m$?\033[0m: '
+# command line number
+PS4+='\033[33m$LINENO\033[0m: '
 
 set -eu -o pipefail
 
@@ -23,7 +33,7 @@ if [ "${CLICOLOR_FORCE:-}" = 1 ] || { [ "${CLICOLOR:-}" = 1 ] && [ -t 1 ]; }; th
     BLUE="$(printf '\033[34m')"
     MAGENTA="$(printf '\033[35m')"
     CYAN="$(printf '\033[36m')"
-    # GRAY="$(printf '\033[37m')"
+    GRAY="$(printf '\033[37m')"
 else
     RESET=""
     BOLD=""
@@ -33,59 +43,103 @@ else
     BLUE=""
     MAGENTA=""
     CYAN=""
-    # GRAY=""
+    GRAY=""
 fi
 
 
 [[ "$EUID" -eq 0 ]] && { printf 'Do %bNOT%b run this script as root\n' "$RED" "$RESET" >&2; exit 1; }
 
 
-function _copy() {
-    if [[ "$#" -eq 2 ]]; then
-        local filename="${1##*/}"
-        local src="${BASH_SOURCE[0]%/*}/$2/${1##*/}"
-        local dst="$1"
-        local dst_dir="${1%/*}"
+# realpath in pure bash for only files
+_realpath() {
+    local dir base
+    local target="$1"
+
+    if [[ "$target" == */* ]]; then
+        dir=${target%/*}
+        base=${target##*/}
     else
-        local filename="${1##*/}"
-        local src="${BASH_SOURCE[0]%/*}/${1##*/}"
-        local dst="$1"
-        local dst_dir="${1%/*}"
+        dir=.
+        base=$target
     fi
 
-    if [[ ! -e "$1" ]]; then
-        cp "$src" "$dst_dir"
-        printf '%bCopied%b %b%s%b to %b%s%b\n' "$GREEN" "$RESET" "$BOLD" "$filename" "$RESET" "$BLUE" "$dst_dir" "$RESET"
+    (cd -P -- "${dir:-/}" && printf '%s/%s\n' "$(pwd -P)" "$base")
+}
+
+# only work on files
+# _copy_from_root <relative_source> <destination_filepath>
+_copy_from_root() {
+    local relative_source="$1" destination="$2" is_return_code="${3:-}"
+    local source="$installer_root_dirpath/$relative_source"
+
+    if [[ ! -e "$destination" ]]; then
+        cp "$source" "$destination"
+        printf '%bCopied%b %b%s%b to %b%s%b\n' "$GREEN" "$RESET" "$GRAY" "$destination" "$RESET" "$BOLD" "$relative_source" "$RESET"
+        [[ "$is_return_code" == true ]] && return 0
     else
-        printf '%b%s%b file already exists\n' "$BLUE" "$dst" "$RESET"
-        printf 'Do you want to overwrite it? [%by%b\%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
+        printf '%b%s%b file already exists\n' "$BOLD" "$destination" "$RESET"
+        printf 'Do you want to overwrite it? [%by%b/%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
         read -r answer
         if [[ "$answer" =~ ^[Yy]$ ]] ; then
-            rm -f "$dst"
-            cp "$src" "$dst_dir"
-            printf '%bOverwrote%b %b%s%b with %b%s%b\n' "$GREEN" "$RESET" "$BLUE" "$dst" "$RESET" "$BOLD" "$filename" "$RESET"
+            rm -r "$destination"
+            cp "$source" "$destination"
+            printf '%bOverwrote%b %b%s%b with %b%s%b\n' "$YELLOW" "$RESET" "$GRAY" "$destination" "$RESET" "$BOLD" "$relative_source" "$RESET"
+            [[ "$is_return_code" == true ]] && return 0
         fi
+    fi
+
+    [[ "$is_return_code" == true ]] && return 1
+    return 0
+}
+
+# _delete <target>
+_delete() {
+    local target="$1"
+
+    if [[ -e "$target" ]]; then
+        rm -r "$target"
+        printf '%bRemoved%b %b%s%b\n' "$RED" "$RESET" "$BOLD" "$target" "$RESET"
     fi
 }
 
 
-function _delete() {
-    rm -f "$1"
-    printf '%bRemoved%b %b%s%b\n' "$RED" "$RESET" "$BOLD" "$1" "$RESET"
-}
+_main() {
+    installer_filepath="${BASH_SOURCE[0]}"
+    name="$(_realpath "$installer_filepath")"
+    installer_root_dirpath="${name%/*}"
+    name="${installer_root_dirpath##*/}"
+    builtins=("mkdir" "rm")
+
+    for builtin in "${builtins[@]}";do
+        if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" &>/dev/null; then
+            printf $'Warning failed to load \'%b%s%b\' builtin, falling back to \'%b%s%b\' binary\n' "$GRAY" "$builtin" "$RESET" "$MAGENTA" "$builtin" "$RESET" >&2
+        fi
+    done
 
 
-function _main() {
-    user_bin_dir="$HOME/.local/bin"
-    systemd_user_units_dir="${XDG_CONFIG_HOME:-"$HOME/.config"}/systemd/user"
-    man_page_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/man"
+    default_shell="${SHELL##*/}"
+    [[ -z "${HOME:-}" ]] && HOME=~
+
+    user_config_dirpath="${XDG_CONFIG_HOME:-"$HOME/.config"}"
+    user_data_dirpath="${XDG_DATA_HOME:-"$HOME/.local/share"}"
+    user_bin_dirpath="$HOME/.local/bin"
+
+    config_dirpath="$user_config_dirpath/$name"
+    data_dirpath="$user_data_dirpath/$name"
+
+    systemd_units_dirpath="$user_config_dirpath/systemd/user"
+    man_page_dirpath="$user_data_dirpath/man"
+
+    bash_completion_scripts_dirpath="$user_data_dirpath/bash-completion/completions"
+    zsh_completion_scripts_dirpath="$user_data_dirpath/zsh/completions"
+    omz_completion_scripts_dirpath="$HOME/.oh-my-zsh/completions"
+    fish_completion_scripts_dirpath="$user_config_dirpath/fish/completions"
 
 
     trap "printf '\nOperation cancelled\n'; exit 130" INT
-    trap "printf '\nOperation cancelled\n'; exit 143" TERM
+    trap "printf '\nOperation terminated\n'; exit 143" TERM
 
-
-    while true; do
+    while :; do
         printf \
 '(%bI%b)nstall pw-loudcomp
 (%bu%b)ninstall pw-loudcomp
@@ -94,97 +148,232 @@ Option: ' \
 "$GREEN" "$RESET" "$RED" "$RESET" "$YELLOW" "$RESET"
         read -r answer
 
+        if [[ -e "/run/systemd/system" ]]; then
+            init_system="systemd"
+        # elif [[ -e "/run/openrc" ]]; then
+        #     init_system="openrc"
+        # elif [[ -e "/run/runit" ]]; then
+        #     init_system="runit"
+        # elif [[ -e "/etc/dinit.d" ]]; then
+        #     init_system="dinit"
+        # elif [[ -e "/run/s6" ]]; then
+        #     init_system="s6"
+        # elif [[ -e "/etc/rc.d" ]]; then
+        #     init_system="freebsd_rc"
+        else
+            init_system="unsupported"
+            printf 'Warning unsupported init system, there is no support for your init system sorry :(\n' 2>/dev/null
+        fi
+
         case "${answer,,}" in
             ""|"i")
-                "${BASH_SOURCE[0]%/*}/chemability" "${BASH_SOURCE[0]%/*}/pw-loudcomp" "${BASH_SOURCE[0]%/*}/installer.sh"
+                # printf '[%binfo%b] running chemability' "$BLUE" "$RESET"
+                # "${BASH_SOURCE[0]%/*}/chemability" "${BASH_SOURCE[0]%/*}/pw-loudcomp" "${BASH_SOURCE[0]%/*}/installer.sh"
 
-                [[ ! -d "$user_bin_dir"           ]] && mkdir -p "$user_bin_dir"
-                [[ ! -d "$man_page_dir/man1"      ]] && mkdir -p "$man_page_dir/man1"
-                [[ ! -d "$man_page_dir/man5"      ]] && mkdir -p "$man_page_dir/man5"
-                [[ ! -d "$systemd_user_units_dir" ]] && mkdir -p "$systemd_user_units_dir"
+                [[ ! -d "$user_bin_dirpath"      ]] && mkdir -p "$user_bin_dirpath"
+                [[ ! -d "$man_page_dirpath/man1" ]] && mkdir -p "$man_page_dirpath/man1"
+                [[ ! -d "$man_page_dirpath/man5" ]] && mkdir -p "$man_page_dirpath/man5"
 
+                case "$default_shell" in
+                    "sh")
+                        shell_filepath="$HOME/.profile"
+                    ;;
+                    "bash")
+                        shell_filepath="$HOME/.bashrc"
+                    ;;
+                    "zsh")
+                        shell_filepath="$HOME/.zshrc"
+                    ;;
+                    "fish")
+                        shell_filepath="$user_config_dirpath/fish/config.fish"
+                    ;;
+                    *)
+                        printf 'Warning unsupported shell, make sure you have %b%s/.local/bin%b in your %bPATH%b\n' "$BOLD" "$HOME" "$RESET" "$MAGENTA" "$RESET" 2>/dev/null
+                    ;;
+                esac
 
-                _copy "$user_bin_dir/pw-loudcomp" && chmod +x "$user_bin_dir/pw-loudcomp"
-                _copy "$systemd_user_units_dir/pw-loudcompd.service" "systemd"
-                _copy "$systemd_user_units_dir/pw-loudcomp-socket@.service" "systemd"
-                _copy "$systemd_user_units_dir/pw-loudcomp-socket.socket" "systemd"
-
-                if command -v mandb >/dev/null; then
-                    _copy "$man_page_dir/man1/pw-loudcomp.1" "man_pages"
-                    _copy "$man_page_dir/man5/pw-loudcomp.5" "man_pages"
-
-                    mandb --quiet --user-db
-                fi
-
-                if [[ "$PATH" != *"$HOME/.local/bin"* ]]; then
-                    trap "printf '\nOperation cancelled\n'; exit 0" INT TERM
-                    printf '%b%s%b not found in %bPATH%b. Do you want to add it to %b%s%b? [%bY%b/%bn%b] ' "$BLUE" "$user_bin_dir" "$RESET" "$CYAN" "$RESET" "$MAGENTA" "${SHELL##*/}" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
+                if [[ -n "${shell_filepath:-}" ]] && [[ "$PATH" != *"$user_bin_dirpath"* ]]; then
+                    printf '%b%s%b not found in %bPATH%b. Do you want to add it to %b%s%b (%b%s%b)? [%bY%b/%bn%b] ' "$BLUE" "$user_bin_dirpath" "$RESET" "$CYAN" "$RESET" "$MAGENTA" "$default_shell" "$RESET" "$BOLD" "$shell_filepath" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
                     read -r answer
 
                     if [[ "$answer" =~ ^[Nn]$ ]]; then
                         printf 'OK\n'
                     else
-                        case "${SHELL##*/}" in
-                            "sh")
-                                shell_filepath="$HOME/.profile"
-                            ;;
-                            "bash")
-                                shell_filepath="$HOME/.bashrc"
-                            ;;
-                            "zsh")
-                                shell_filepath="$HOME/.zshrc"
-                            ;;
-                            "fish")
-                                shell_filepath="$XDG_CONFIG_HOME/fish/config.fish"
-                            ;;
-                            "")
-                            ;;
-                        esac
+                        [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
 
-                        if [[ -n "${shell_filepath:-}" ]]; then
-                            if [[ "${SHELL##*/}" == "fish" ]]; then
-                                # shellcheck disable=SC2016
-                                printf '\n# These three lines were added by pw-loudcomp\nset -x PATH "$HOME/.local/bin" $PATH\nset -x MANPATH "$XDG_DATA_HOME/man" $MANPATH\n' >> "$shell_filepath"
-                            else
-                                # shellcheck disable=SC2016
-                                printf '\n# These three lines were added by pw-loudcomp\nexport PATH="$HOME/.local/bin:$PATH"\nexport MANPATH="$XDG_DATA_HOME/man:$MANPATH"\n' >> "$shell_filepath"
-                            fi
-                            $SHELL -c ". \"$shell_filepath\""
+                        if [[ "$default_shell" == "fish" ]]; then
+                            printf 'fish_add_path -g ~/.local/bin\n' >> "$shell_filepath"
+                        else
+                            # shellcheck disable=SC2016
+                            printf 'export PATH=~/.local/bin:"$PATH"\n' >> "$shell_filepath"
                         fi
-                        printf '%b%s%b %badded%b to %bPATH%b\n' "$BLUE" "$user_bin_dir" "$RESET" "$GREEN" "$RESET" "$CYAN" "$RESET"
+
+                        is_added_to_shell=true
+
+                        printf '%bAdded%b %b%s%b to %bPATH%b\n' "$GREEN" "$RESET" "$BLUE" "$user_bin_dirpath" "$RESET" "$CYAN" "$RESET"
+                    fi
+                fi
+
+                if [[ -n "${shell_filepath:-}" ]] && [[ "${MANPATH:-}" != *"$man_page_dirpath"* ]]; then
+                    printf '%b%s%b not found in %bMANPATH%b. Do you want to add it to %b%s%b (%b%s%b)? [%bY%b/%bn%b] ' "$BLUE" "$man_page_dirpath" "$RESET" "$CYAN" "$RESET" "$MAGENTA" "$default_shell" "$RESET" "$BOLD" "$shell_filepath" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
+                    read -r answer
+
+                    if [[ "$answer" =~ ^[Nn]$ ]]; then
+                        printf 'OK\n'
+                    else
+                        [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
+
+                        if [[ "$default_shell" == "fish" ]]; then
+                            # shellcheck disable=SC2016
+                            printf '%s\n' \
+                                'set -q XDG_DATA_HOME; or set -l XDG_DATA_HOME ~/.local/share' \
+                                'set -gx MANPATH $XDG_DATA_HOME/man "$MANPATH"' \
+                            >> "$shell_filepath"
+                        else
+                            # shellcheck disable=SC2016
+                            printf 'export MANPATH="${XDG_DATA_HOME:-"$HOME/.local/share"}/man:$MANPATH"\n' >> "$shell_filepath"
+                        fi
+
+                        is_added_to_shell=true
+
+                        printf '%bAdded%b %b%s%b to %bPATH%b\n' "$GREEN" "$RESET" "$BLUE" "$man_page_dirpath" "$RESET" "$CYAN" "$RESET"
+                    fi
+                fi
+
+                [[ "${is_added_to_shell:-}" == true ]] && [[ "$default_shell" != "sh" ]] && $SHELL -c ". \"$shell_filepath\"" || :
+
+                _copy_from_root "pw-loudcomp" "$user_bin_dirpath/pw-loudcomp"
+                chmod +x "$user_bin_dirpath/pw-loudcomp" # not needed, but just in case
+
+                if command -v mandb &>/dev/null; then
+                    _copy_from_root "man_pages/pw-loudcomp.1" "$man_page_dirpath/man1/pw-loudcomp.1" true && update_man_database=true || :
+                    _copy_from_root "man_pages/pw-loudcomp.5" "$man_page_dirpath/man5/pw-loudcomp.5" true && update_man_database=true || :
+
+                    if [[ -n "${update_man_database:-}" ]]; then
+                        mandb --quiet --user-db
+                        printf '[%bUpdated%b] mandb user-space database\n' "$BLUE" "$RESET"
+                    fi
+                fi
+
+                if [[ "$init_system" == "systemd" ]]; then
+                    [[ ! -d "$systemd_units_dirpath" ]] && mkdir -p "$systemd_units_dirpath"
+                    _copy_from_root "systemd/pw-loudcompd.service"        "$systemd_units_dirpath/pw-loudcompd.service"
+                    _copy_from_root "systemd/pw-loudcomp-socket@.service" "$systemd_units_dirpath/pw-loudcomp-socket@.service"
+                    _copy_from_root "systemd/pw-loudcomp-socket.socket"   "$systemd_units_dirpath/pw-loudcomp-socket.socket"
+                fi
+
+
+                if [[ "$init_system" == "systemd" ]]; then
+                    printf 'Do you want to %benable%b systemd pw-loudcomp service and socket? [%bY%b/%bn%b] ' "$BOLD" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
+                    read -r answer
+
+                    if [[ "$answer" =~ ^[Nn]$ ]]; then
+                        printf 'OK\n'
+                    else
+                        systemctl --user daemon-reload
+
+                        [[ -e "$systemd_units_dirpath/pw-loudcompd.service"      ]] && systemctl --user enable pw-loudcompd.service      &>/dev/null
+                        [[ -e "$systemd_units_dirpath/pw-loudcomp-socket.socket" ]] && systemctl --user enable pw-loudcomp-socket.socket &>/dev/null
+
+                        printf $'Run \'%bsystemctl --user start pw-loudcompd.service%b\' to start pw-loudcomp\n' "$MAGENTA" "$RESET"
                     fi
                 fi
 
 
-                printf 'Do you want to %benable%b systemd pw-loudcomp service and socket now? [%bY%b/%bn%b] ' "$BOLD" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
-                read -r answer
+                if [[ -n "${shell_filepath:-}" ]] && [[ "$shell_filepath" != "sh" ]]; then
+                    if [[ "$default_shell" == "bash" ]]; then
+                        if [[ -e "/usr/share/bash-completion/completions-core" ]]; then
+                            completion_method="bash-completion"
+                        else
+                            completion_method="bash"
+                        fi
+                    elif [[ "$default_shell" == "zsh" ]]; then
+                        if [[ -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
+                            completion_method="oh-my-zsh"
+                        else
+                            completion_method="zsh"
+                        fi
+                    elif [[ "$default_shell" == "fish" ]]; then
+                        completion_method="fish"
+                    fi
 
-                if [[ "$answer" =~ ^[Nn]$ ]]; then
-                    printf 'OK\n'
-                else
-                    systemctl --user daemon-reload
 
-                    [[ -e "$systemd_user_units_dir/pw-loudcompd.service"      ]] && systemctl --user enable pw-loudcompd.service
-                    [[ -e "$systemd_user_units_dir/pw-loudcomp-socket.socket" ]] && systemctl --user enable pw-loudcomp-socket.socket
+                    if [[ -e "$data_dirpath/.skip_${completion_method}_completion" ]]; then
+                        printf '[%bSkipped%b] shell completion for %b%s%b, already enabled\n' "$BLUE" "$RESET" "$YELLOW" "$completion_method" "$RESET"
+                    else
+                        printf 'Do you want to enable/update completions for %b%s%b? [%bY%b/%bn%b] ' "$YELLOW" "$completion_method" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
+                        read -r answer
 
-                    printf $'Run \'%bsystemctl --user start pw-loudcompd.service%b\' to start pw-loudcomp\n' "$MAGENTA" "$RESET"
+                        if [[ "$answer" =~ ^[Nn]$ ]]; then
+                            printf 'OK\n'
+                        else
+                            case "$completion_method" in
+                                "bash-completion")
+                                    [[ ! -d "$bash_completion_scripts_dirpath" ]] && mkdir -p "$bash_completion_scripts_dirpath"
+                                    printf 'source <(pw-loudcomp _bash_completion)\n' > "$bash_completion_scripts_dirpath/pw-loudcomp.bash"
+                                ;;
+                                "bash")
+                                    [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
+                                    printf 'source <(pw-loudcomp _bash_completion)\n' >> "$shell_filepath"
+                                ;;
+                                "oh-my-zsh")
+                                    [[ ! -d "$omz_completion_scripts_dirpath" ]] && mkdir -p "$omz_completion_scripts_dirpath"
+                                    [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
+                                    printf '%s\n' \
+                                        'typeset -a plugins' \
+                                        'plugins+=(pw-loudcomp)' \
+                                    >> "$shell_filepath"
+                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$omz_completion_scripts_dirpath/_pw-loudcomp"
+                                    rm -f ~/.zcompdump*
+                                ;;
+                                "zsh")
+                                    [[ ! -d "$zsh_completion_scripts_dirpath" ]] && mkdir -p "$zsh_completion_scripts_dirpath"
+                                    [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
+                                    # shellcheck disable=SC2016
+                                    printf '%s\n' \
+                                        'fpath=("$XDG_DATA_HOME/zsh/completions" "${fpath[@]}")' \
+                                        'autoload -Uz compinit' \
+                                        'compinit' \
+                                    >> "$shell_filepath"
+                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$zsh_completion_scripts_dirpath/_pw-loudcomp"
+                                ;;
+                                "fish")
+                                    [[ ! -d "$fish_completion_scripts_dirpath" ]] && mkdir -p "$fish_completion_scripts_dirpath"
+                                    printf 'source (pw-loudcomp _fish_completion | psub)\n' > "$fish_completion_scripts_dirpath/pw-loudcomp.fish"
+                                ;;
+                            esac
+
+                            printf '' > "$data_dirpath/.skip_${completion_method}_completion"
+                            is_added_to_shell=true
+                        fi
+                    fi
                 fi
 
                 return 0
             ;;
             "u")
-                systemctl --user is-active pw-loudcompd.service      --quiet 2>/dev/null && systemctl --user stop pw-loudcompd.service
-                systemctl --user is-active pw-loudcomp-socket.socket --quiet 2>/dev/null && systemctl --user stop pw-loudcomp-socket.socket
+                systemctl --user is-active pw-loudcompd.service      --quiet && systemctl --user stop pw-loudcompd.service
+                systemctl --user is-active pw-loudcomp-socket.socket --quiet && systemctl --user stop pw-loudcomp-socket.socket
 
-                [[ -e "$systemd_user_units_dir/pw-loudcompd.service"      ]] && systemctl --user disable pw-loudcompd.service
-                [[ -e "$systemd_user_units_dir/pw-loudcomp-socket.socket" ]] && systemctl --user disable pw-loudcomp-socket.socket
+                systemctl --user is-enabled pw-loudcompd.service      --quiet && systemctl --user disable pw-loudcompd.service      &>/dev/null
+                systemctl --user is-enabled pw-loudcomp-socket.socket --quiet && systemctl --user disable pw-loudcomp-socket.socket &>/dev/null
 
-                _delete "$user_bin_dir/pw-loudcomp"
-                _delete "$man_page_dir/man1/pw-loudcomp.1"
-                _delete "$man_page_dir/man5/pw-loudcomp.5"
-                _delete "$systemd_user_units_dir/pw-loudcompd.service"
-                _delete "$systemd_user_units_dir/pw-loudcomp-socket@.service"
-                _delete "$systemd_user_units_dir/pw-loudcomp-socket.socket"
+                _delete "$user_bin_dirpath/pw-loudcomp"
+                _delete "$man_page_dirpath/man1/pw-loudcomp.1"
+                _delete "$man_page_dirpath/man5/pw-loudcomp.5"
+
+                if [[ "$init_system" == "systemd" ]]; then
+                    _delete "$systemd_units_dirpath/pw-loudcompd.service"
+                    _delete "$systemd_units_dirpath/pw-loudcomp-socket@.service"
+                    _delete "$systemd_units_dirpath/pw-loudcomp-socket.socket"
+                fi
+
+                printf 'Do you want to also delete configuration files? [%by%b/%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
+                read -r answer
+                if [[ "$answer" =~ ^[Yy]$ ]] ; then
+                    _delete "$config_dirpath/settings.env"
+                    _delete "$data_dirpath"
+                fi
 
                 return 0
             ;;
