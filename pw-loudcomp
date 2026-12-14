@@ -320,6 +320,7 @@ _check_config() {
             return 0
         fi
     else
+        _create_config "$config_filepath"
         printf $'Config created at \'%b%s%b\'\n' "$GREEN" "$config_filepath" "$RESET"
         printf 'Please edit the config to have the most accurate results\n'
     fi
