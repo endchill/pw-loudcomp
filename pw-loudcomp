@@ -613,7 +613,7 @@ _zsh_completion() {
         "        _curve_state=\"uncompensated\"" \
         "    fi" \
         "    if [[ \"\$state\" == args ]]; then" \
-        "        if [[ \"\$is_operator_typed\" == false ]] &&; then" \
+        "        if [[ \"\$is_operator_typed\" == false ]]; then" \
         "            available_arguments=( \"create-config:Creates a configuration file\" )" \
         "            if [[ -f \"$runtime_dirpath/$name.lock\" ]]; then" \
         "                [[ \"\$is_config_typed\" == false ]] && available_arguments+=(" \
