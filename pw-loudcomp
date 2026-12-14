@@ -320,16 +320,8 @@ _check_config() {
             return 0
         fi
     else
-        printf 'Do you want to create a config? [%bY%b/%bn%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
-        read -r answer
-        if [[ ! "$answer" =~ ^[Nn]$ ]]; then
-            _create_config "$config_filepath"
-            printf $'Config created at \'%b%s%b\'\n' "$GREEN" "$config_filepath" "$RESET"
-            printf 'Please edit the config to have the most accurate results\n'
-        else
-            printf 'OK!\n'
-            return 0
-        fi
+        printf $'Config created at \'%b%s%b\'\n' "$GREEN" "$config_filepath" "$RESET"
+        printf 'Please edit the config to have the most accurate results\n'
     fi
 }
 
