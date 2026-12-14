@@ -71,6 +71,9 @@ The settings file for **pw-loudcomp**.
 - **auto_switch** _boolean_
   Whether to auto-switch devices when the PipeWire default device changes while the daemon is running; only works when **output_device** is set to auto.
 
+- **transfer_multiplier** _integer/empty_
+  Sets a multiplier that scales the transferred volume to that multiplier for example from system to pw-loudcomp the volume is 37% and the transfer_multiplier is 2 the volume would be 36%; leave it empty for no modifying
+
 - **highest_input_gain_limit** _integer/empty_ in dB
   Sets an upper limit to the input gain; leave empty for no limit.
 

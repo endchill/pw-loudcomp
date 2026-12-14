@@ -64,7 +64,6 @@ fi
 #TODO * fix changing input gain relatively (XX%{+|-})
 #TODO + try optimizing _source()
 #TODO + add get-volume and get-input-gain
-#TODO + add a multipleir values when transfer audio stat from system and pw-loudcomp and vi-versa
 #TODO + add deciBel mode to switch from integer percentage to float dBFS
 #TODO - make it reload when an audio device dis/connects
 #TODO - add more comments
@@ -368,6 +367,7 @@ play_sound=false # true|false
 auto_reload=false # true|false
 auto_switch=false # true|false
 
+transfer_multiplier= # integer/empty
 highest_input_gain_limit= # dB|empty
 lowest_input_gain_limit= # dB|empty
 highest_volume_limit= # percentage|empty
@@ -1165,6 +1165,7 @@ _reload_config() {
         [play_sound]="string"
         [auto_reload]="string"
         [auto_switch]="string"
+        [transfer_multiplier]="integer/empty"
         [highest_input_gain_limit]="integer/empty"
         [lowest_input_gain_limit]="integer/empty"
         [highest_volume_limit]="integer/empty"
@@ -1189,6 +1190,7 @@ _reload_config() {
         [play_sound]="false"
         [auto_reload]="false"
         [auto_switch]="false"
+        [transfer_multiplier]=""
         [highest_input_gain_limit]=""
         [lowest_input_gain_limit]=""
         [highest_volume_limit]=""
@@ -1243,21 +1245,19 @@ _reload_config() {
     if [[ "$output_device" != "$last_output_device" ]]; then
         _update_output_info
 
-        if [[ "${system_transfer:-}" == true ]]; then
+        if [[ "$system_transfer" == true ]]; then
             output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
             wpctl set-volume "$last_output_id" "$output_volume"
             wpctl set-mute "$last_output_id" "$mute_state"
-        fi
 
-        read -r _ output_volume _ < <(wpctl get-volume "$output_id")
-
-        if [[ "${system_transfer:-}" == true ]]; then
             if [[ "$(wpctl get-volume "$output_id")" == *"[MUTED]"* ]]; then
                 mute_state=1
             else
                 mute_state=0
             fi
         fi
+
+        read -r _ output_volume _ < <(wpctl get-volume "$output_id")
 
         last_output_device="$output_name"
         last_output_id="$output_id"
@@ -1370,8 +1370,17 @@ _clean_up() {
     _kill_recursively "${auto_switch_PID:-}"
 
     if [[ -n "${output_id:-}" ]]; then
-        if [[ "${system_transfer:-}" == true ]]; then
-            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+        if [[ "$system_transfer" == true ]]; then
+            if [[ -n "$transfer_multiplier" ]]; then
+                output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
+                    volume = 10 ^ ((input_gain + raw_volume) / 60)
+                    correction_amount = volume % (transfer_multiplier / 100)
+                    printf "%.2f\n", (volume - correction_amount)
+                }')"
+            else
+                output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+            fi
+
             wpctl set-volume "$output_id" "$output_volume"
             wpctl set-mute "$output_id" "$mute_state"
         fi
@@ -1429,6 +1438,7 @@ _start_daemon() {
         [play_sound]="string"
         [auto_reload]="string"
         [auto_switch]="string"
+        [transfer_multiplier]="integer/empty"
         [highest_input_gain_limit]="integer/empty"
         [lowest_input_gain_limit]="integer/empty"
         [highest_volume_limit]="integer/empty"
@@ -1453,6 +1463,7 @@ _start_daemon() {
         [play_sound]="false"
         [auto_reload]="false"
         [auto_switch]="false"
+        [transfer_multiplier]=""
         [highest_input_gain_limit]=""
         [lowest_input_gain_limit]=""
         [highest_volume_limit]=""
@@ -1509,22 +1520,26 @@ _start_daemon() {
     read -r _ output_volume _ < <(wpctl get-volume "$output_id")
     _save_state &
 
+    wpctl set-mute "$output_id" 1
+    sleep 0.1s
 
-    if [[ "${system_transfer:-}" == true ]]; then
+
+    if [[ "$system_transfer" == true ]]; then
+        if [[ -n "$transfer_multiplier" ]]; then
+            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
+                volume = 10 ^ ((input_gain + raw_volume) / 60)
+                correction_amount = volume % (transfer_multiplier / 100)
+                printf "%.2f\n", (volume - correction_amount)
+            }')"
+        else
+            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+        fi
+
         if [[ "$(wpctl get-volume "$output_id")" == *"[MUTED]"* ]]; then
             mute_state=1
         else
             mute_state=0
         fi
-    fi
-
-
-    wpctl set-mute "$output_id" 1
-    sleep 0.1s
-
-
-    if [[ "${system_transfer:-}" == true ]]; then
-        raw_volume="$(awk -v output_volume="$output_volume" -v input_gain="$applied_input_gain" 'BEGIN {printf "%.0f\n", ((60 * ( log(output_volume) / log(10))) - input_gain)}')"
     else
         printf -v raw_volume '%.0f' "$raw_volume"
     fi

@@ -1,4 +1,4 @@
-.TH "PW-LOUDCOMP" "5" "2026-10-18"
+.TH "PW-LOUDCOMP" "5" "2026-12-06"
 .SH NAME
 .PD
 .PP
@@ -79,6 +79,10 @@ Whether to auto\-reload on file save\&.
 .TP
 \fBauto_switch\fP \fIboolean\fP
 Whether to auto\-switch devices when the PipeWire default device changes while the daemon is running; only works when \fBoutput_device\fP is set to auto\&.
+
+.TP
+\fBtransfer_multiplier\fP \fIinteger/empty\fP
+Sets a multiplier that scales the transferred volume to that multiplier for example from system to pw\-loudcomp the volume is 37\% and the transfer_multiplier is 2 the volume would be 36\%; leave it empty for no modifying
 
 .TP
 \fBhighest_input_gain_limit\fP \fIinteger/empty\fP in dB
