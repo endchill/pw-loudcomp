@@ -881,7 +881,7 @@ _set_input_gain() {
 
     if [[ "${auto_adjust_volume:-}" == true ]] && (( previous_input_gain != applied_input_gain )); then
         auto_adjust_trigger=true
-        new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
+        new_volume="$(awk -v volume="$volume" -v input_gain_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (input_gain_diff / (20 * vce)))}')"
 
         wpctl set-mute "$output_id" 1
         sleep 0.1s
@@ -1239,7 +1239,21 @@ _reload_config() {
         _update_output_info
 
         if [[ "$system_transfer" == true ]]; then
-            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+            if [[ -n "$transfer_multiplier" ]]; then
+                output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
+                    volume = 10 ^ ((input_gain + raw_volume) / 60)
+                    correction_amount = volume % (transfer_multiplier / 100)
+                    if (correction_amount > (transfer_multiplier / 2)) {
+                        corrected_volume = volume + (transfer_multiplier - correction_amount)
+                    } else {
+                        corrected_volume = volume - correction_amount
+                    }
+                    printf "%.2f\n", corrected_volume
+                }')"
+            else
+                output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
+            fi
+
             wpctl set-volume "$last_output_id" "$output_volume"
             wpctl set-mute "$last_output_id" "$mute_state"
 
@@ -1279,7 +1293,7 @@ _reload_config() {
     raw_input_gain="$(awk -v input_gain="$applied_input_gain" 'BEGIN {printf "%.6f\n", (10 ^ (input_gain / 20))}')"
 
     if [[ "${auto_adjust_volume:-}" == true ]] && (( previous_input_gain != applied_input_gain )); then
-        new_volume="$(awk -v volume="$volume" -v db_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (db_diff / (20 * vce)))}')"
+        new_volume="$(awk -v volume="$volume" -v input_gain_diff="$((previous_input_gain-applied_input_gain))" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", volume * (10 ^ (input_gain_diff / (20 * vce)))}')"
 
         wpctl set-mute "$output_id" 1
         sleep 0.1s
@@ -1368,7 +1382,12 @@ _clean_up() {
                 output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
                     volume = 10 ^ ((input_gain + raw_volume) / 60)
                     correction_amount = volume % (transfer_multiplier / 100)
-                    printf "%.2f\n", (volume - correction_amount)
+                    if (correction_amount > (transfer_multiplier / 2)) {
+                        corrected_volume = volume + (transfer_multiplier - correction_amount)
+                    } else {
+                        corrected_volume = volume - correction_amount
+                    }
+                    printf "%.2f\n", corrected_volume
                 }')"
             else
                 output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
@@ -1487,9 +1506,7 @@ _start_daemon() {
     _check_sound
 
     _create_loudcomp_node
-
     sleep 0.1s
-
     _update_output_info
 
 
@@ -1513,20 +1530,9 @@ _start_daemon() {
     read -r _ output_volume _ < <(wpctl get-volume "$output_id")
     _save_state &
 
-    wpctl set-mute "$output_id" 1
-    sleep 0.1s
-
 
     if [[ "$system_transfer" == true ]]; then
-        if [[ -n "$transfer_multiplier" ]]; then
-            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
-                volume = 10 ^ ((input_gain + raw_volume) / 60)
-                correction_amount = volume % (transfer_multiplier / 100)
-                printf "%.2f\n", (volume - correction_amount)
-            }')"
-        else
-            output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" 'BEGIN {printf "%.2f\n", (10 ^ ((input_gain + raw_volume) / 60))}')"
-        fi
+        raw_volume="$(awk -v output_volume="$output_volume" -v input_gain="$applied_input_gain" 'BEGIN {printf "%.0f\n", ((60 * ( log(output_volume) / log(10))) - input_gain)}')"
 
         if [[ "$(wpctl get-volume "$output_id")" == *"[MUTED]"* ]]; then
             mute_state=1
@@ -1539,8 +1545,21 @@ _start_daemon() {
 
     [[ "$raw_volume" == "-inf" ]] && raw_volume=-83
 
-
-    volume="$(awk -v raw_volume="$raw_volume" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f", 100 * (10 ^ (raw_volume / (20 * vce)))}' )"
+    if [[ -n "$transfer_multiplier" ]]; then
+        IFS=$'\t' read -r volume raw_volume < <(awk -v raw_volume="$raw_volume" -v vce="$volume_curve_exponent" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
+            volume = 100 * (10 ^ (raw_volume / (20 * vce)))
+            correction_amount = volume % transfer_multiplier
+            if (correction_amount > (transfer_multiplier / 2)) {
+                corrected_volume = volume + (transfer_multiplier - correction_amount)
+            } else {
+                corrected_volume = volume - correction_amount
+            }
+            corrected_raw_volume = 20 * log((corrected_volume / 100) ^ vce) / log(10)
+            printf "%d\t%d\n", corrected_volume, corrected_raw_volume
+        }')
+    else
+        volume="$(awk -v raw_volume="$raw_volume" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.0f\n", 100 * (10 ^ (raw_volume / (20 * vce)))}' )"
+    fi
 
     [[ -z "${highest_volume_limit:-}" || "${highest_volume_limit:-}" -gt 100 ]] && highest_volume_limit=100
     [[ -z "${lowest_volume_limit:-}"  || "${lowest_volume_limit:-}"  -lt 0   ]] && lowest_volume_limit=0
@@ -1553,13 +1572,12 @@ _start_daemon() {
         raw_volume="$(awk -v volume="$volume" -v vce="$volume_curve_exponent" 'BEGIN {printf "%.6f\n", 20 * log((volume / 100) ^ vce) / log(10)}')"
     fi
 
-
     loudcomp_node_id="$(pw-dump | jq -r '.[] | select(.type=="PipeWire:Interface:Node") | select(.info.props["node.name"]=="effect_input.loudcomp") | .id')"
 
+
+    wpctl set-mute "$output_id" 1
     _start_pwcli_handler
-
     sleep 0.05s
-
     _connect_nodes
 
 
@@ -1964,7 +1982,7 @@ _main() {
                 fi
             elif [[ "$set_value" =~ ^([0-9]*)(\.?[0-9]+)$ ]]; then
                 if [[ -f "$runtime_dirpath/$name.lock" ]]; then
-                    printf "_set_volume %s\n" "$(awk -v volume="$set_value" 'BEGIN {printf "%.0f", volume * 100 }')" > "$runtime_dirpath/command_handler"
+                    printf "_set_volume %s\n" "$(awk -v volume="$set_value" 'BEGIN {printf "%.0f\n", volume * 100 }')" > "$runtime_dirpath/command_handler"
                     return 0
                 elif [[ "${system_fallback:-}" == true ]]; then
                     wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "$set_value"
