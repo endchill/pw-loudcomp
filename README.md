@@ -6,6 +6,10 @@ pw-loudcomp is a user-space PipeWire script for loudness compensation, with a CL
 
 You can also just copy the main script (pw-loudcomp) and run it, but it's recommended to use the installer.
 
+## How it works
+
+You start the daemon and it will connects to you output device and it set itself the default output acting as a bridge between application outputs and you output device, it also works with easyeffects.
+
 ## Installation
 
 First, you need to have pipewire installed and setup if you didn't already.
@@ -14,16 +18,24 @@ Second, you need to install the following dependencies.
 
 ```sh
 # For Debian/Ubuntu based distros
-apt install awk grep git inotify-tools lsp-plugins-lv2 pipewire pipewire-bin socat wireplumber jq
+apt install awk bash git inotify-tools lsp-plugins-lv2 pipewire pipewire-bin socat wireplumber
 
 # For Fedora based distros
-dnf install awk grep git inotify-tools lsp-plugins-lv2 pipewire pipewire-utils socat wireplumber jq
+dnf install awk bash git inotify-tools lsp-plugins-lv2 pipewire pipewire-utils socat wireplumber
 
 # For Arch based distros
-pacman -S --needed awk grep git inotify-tools lsp-plugins-lv2 pipewire socat wireplumber jq
+pacman -S --needed awk bash git inotify-tools lsp-plugins-lv2 pipewire socat wireplumber
 ```
 
+Make sure you use Bash version 4.2+
+
 Third, clone the repo and run the installer.
+
+```sh
+curl -fsSL https://install.endchill.xyz/audio/pw-loudcomp | bash
+```
+
+**or**
 
 ```sh
 git clone https://github.com/endchill/pw-loudcomp
