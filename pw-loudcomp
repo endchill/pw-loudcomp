@@ -17,6 +17,8 @@
 PS4=""
 # function_name > nested_function_name >
 PS4+=$'$(if [[ -n "${FUNCNAME:-}" ]]; then for ((i = ${#FUNCNAME[@]} - 2; i >= 0; --i)); do echo -en "\\033[35m${FUNCNAME[$i]}\\033[0m"; if [[ "$i" -ne 0 ]]; then echo -n " > "; fi; done; echo ": "; fi)'
+# time in microseconds
+PS4+=$'$([[ "$EPOCHREALTIME" =~ ([0-9]+).([0-9]+) ]] && echo -en "\\033[37m${BASH_REMATCH[1]}${BASH_REMATCH[2]}\\033[0m"): '
 # previous command exit code
 PS4+='\033[31m$?\033[0m: '
 # command line number
@@ -62,6 +64,8 @@ fi
 # END
 
 #TODO * fix changing input gain relatively (XX%{+|-})
+#TODO + add start-daemon-init
+#TODO + add file logging system
 #TODO + try optimizing _source()
 #TODO + add get-volume and get-input-gain
 #TODO + add deciBel mode to switch from integer percentage to float dBFS
@@ -101,6 +105,7 @@ _help() {
         "    ${GREEN}set-curve-state ${YELLOW}<state>${RESET}         Specifies whether to enable or disable the correction curve" \
         "    ${GREEN}set             ${YELLOW}<prop> <value>${RESET}  Directly sets a value for any LSP loudness compensation symbol parameter" \
         "" \
+        "${BOLD}${RED}Options:${RESET}" \
         "    ${GREEN}-c, --config    ${YELLOW}<filepath>${RESET}      Sets a custom config filepath" \
         "    ${GREEN}-h, --help${RESET}                      Displays this help message" \
         "    ${GREEN}-v, --verbose${RESET}                   Enables verbose logs" \
@@ -108,7 +113,8 @@ _help() {
         "${BOLD}${RED}Arguments:${RESET}" \
         "    ${YELLOW}(+/-)2${RESET}                          Sets an exact value                         ${CYAN}(volume, input-gain)${RESET}" \
         "    ${YELLOW}2%(+/-)${RESET}                         Increases or decreases the value relatively ${CYAN}(volume, input-gain)${RESET}" \
-        "    ${YELLOW}1/0/toggle${RESET}                      Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}" >& "$file_descriptor"
+        "    ${YELLOW}1/0/toggle${RESET}                      Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}" \
+    >& "$file_descriptor"
 }
 
 # _print_message {stdout|stderr} <reason_message> [what_failed_message]
@@ -1238,6 +1244,7 @@ _reload_config() {
     if [[ "$output_device" != "$last_output_device" ]]; then
         _update_output_info
 
+        # TODO fix the new device not using the system volume in pw-loudcomp (system_transfer)
         if [[ "$system_transfer" == true ]]; then
             if [[ -n "$transfer_multiplier" ]]; then
                 output_volume="$(awk -v input_gain="$applied_input_gain" -v raw_volume="$raw_volume" -v transfer_multiplier="$transfer_multiplier" 'BEGIN {
