@@ -6,7 +6,7 @@
 # These lines are used by chemability for checking commands/builtins availability https://github.com/endchill/chemability
 #CHEMA_REQ sleep
 #CHEMA_OPT qdbus6;For KDE OSD integration, socat;Used to handle the socket, sox;For playing sound when volume changes
-#CHEMA_OPT_BLT rm;Builtin replacement for system rm, id;Builtin replacement for system id, mkdir;Builtin replacement for system mkdir, mkfifo;Builtin replacement for system mkfifo, sleep;Builtin replacement for system sleep
+#CHEMA_OPT_BLT mkdir;Builtin replacement for system mkdir, mkfifo;Builtin replacement for system mkfifo, realpath;Builtin replacement for system realpath rm;Builtin replacement for system rm, sleep;Builtin replacement for system sleep
 #CHEMA_END
 
 
@@ -257,22 +257,6 @@ _kill_recursively() {
 
         kill "$parent_pid" 2>/dev/null || :
     fi
-}
-
-# realpath in pure bash for only files
-_realpath() {
-    local dir base
-    local target="$1"
-
-    if [[ "$target" == */* ]]; then
-        dir=${target%/*}
-        base=${target##*/}
-    else
-        dir=.
-        base=$target
-    fi
-
-    (cd -P -- "${dir:-/}" && printf '%s/%s\n' "$(pwd -P)" "$base")
 }
 
 # END
@@ -1662,7 +1646,7 @@ _stop_daemon() {
 _main() {
     main_pid="$$"
     name="${0##*/}"
-    builtins=("mkdir" "mkfifo" "rm" "sleep")
+    builtins=("mkdir" "mkfifo" "realpath" "rm" "sleep")
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" &>/dev/null; then
@@ -1808,7 +1792,7 @@ _main() {
                                     return 2
                                 fi
 
-                                config_filepath="$(_realpath "$2")"
+                                config_filepath="$(realpath "$2")"
                                 config_dirpath="${config_filepath%/*}"
 
                                 shift 2
