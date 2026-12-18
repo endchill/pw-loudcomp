@@ -334,11 +334,15 @@ Option: ' \
                                     [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
                                     # shellcheck disable=SC2016
                                     printf '%s\n' \
-                                        'fpath=("$XDG_DATA_HOME/zsh/completions" "${fpath[@]}")' \
+                                        'fpath=("${XDG_DATA_HOME:-"$HOME/.local/share"}/zsh/completions" "${fpath[@]}")' \
                                         'autoload -Uz compinit' \
                                         'compinit' \
                                     >> "$shell_filepath"
-                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$zsh_completion_dirpath/_pw-loudcomp"
+                                    printf '%s\n' \
+                                        '#compdef pw-loudcomp' \
+                                        'source <(pw-loudcomp _zsh_completion)' \
+                                        '_pw-loudcomp "$@"' \
+                                    > "$zsh_completion_dirpath/_pw-loudcomp"
                                 ;;
                                 "fish")
                                     [[ ! -d "$fish_completion_dirpath" ]] && mkdir -p "$fish_completion_dirpath"
