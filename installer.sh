@@ -22,6 +22,7 @@ PS4+='\033[31m$?\033[0m: '
 PS4+='\033[33m$LINENO\033[0m: '
 
 set -eu -o pipefail
+shopt -s dotglob
 
 
 if [ "${CLICOLOR_FORCE:-}" = 1 ] || { [ "${CLICOLOR:-}" = 1 ] && [ -t 1 ]; }; then
@@ -130,10 +131,10 @@ _main() {
     systemd_units_dirpath="$user_config_dirpath/systemd/user"
     man_page_dirpath="$user_data_dirpath/man"
 
-    bash_completion_scripts_dirpath="$user_data_dirpath/bash-completion/completions"
-    zsh_completion_scripts_dirpath="$user_data_dirpath/zsh/completions"
-    omz_completion_scripts_dirpath="$HOME/.oh-my-zsh/completions"
-    fish_completion_scripts_dirpath="$user_config_dirpath/fish/completions"
+    bash_completion_dirpath="$user_data_dirpath/bash-completion/completions"
+    zsh_completion_dirpath="$user_data_dirpath/zsh/completions"
+    omz_plugin_dirpath="${ZSH_CUSTOM:-"$HOME/.oh-my-zsh/custom"}/plugins/pw-loudcomp"
+    fish_completion_dirpath="$user_config_dirpath/fish/completions"
 
 
     trap "printf '\nOperation cancelled\n'; exit 130" INT
@@ -165,6 +166,22 @@ Option: ' \
             printf 'Warning unsupported init system, there is no support for your init system sorry :(\n' 2>/dev/null
         fi
 
+        case "$default_shell" in
+            "bash")
+                shell_filepath="$HOME/.bashrc"
+            ;;
+            "zsh")
+                shell_filepath="$HOME/.zshrc"
+            ;;
+            "fish")
+                shell_filepath="$user_config_dirpath/fish/config.fish"
+            ;;
+            *)
+                shell_filepath="$HOME/.profile"
+                printf 'Warning unsupported shell, fallback to %b%s%b\n' "$BOLD" "$shell_filepath" "$RESET" 2>/dev/null
+            ;;
+        esac
+
         case "${answer,,}" in
             ""|"i")
                 # printf '[%binfo%b] running chemability' "$BLUE" "$RESET"
@@ -174,23 +191,6 @@ Option: ' \
                 [[ ! -d "$man_page_dirpath/man1" ]] && mkdir -p "$man_page_dirpath/man1"
                 [[ ! -d "$man_page_dirpath/man5" ]] && mkdir -p "$man_page_dirpath/man5"
 
-                case "$default_shell" in
-                    "sh")
-                        shell_filepath="$HOME/.profile"
-                    ;;
-                    "bash")
-                        shell_filepath="$HOME/.bashrc"
-                    ;;
-                    "zsh")
-                        shell_filepath="$HOME/.zshrc"
-                    ;;
-                    "fish")
-                        shell_filepath="$user_config_dirpath/fish/config.fish"
-                    ;;
-                    *)
-                        printf 'Warning unsupported shell, make sure you have %b%s/.local/bin%b in your %bPATH%b\n' "$BOLD" "$HOME" "$RESET" "$MAGENTA" "$RESET" 2>/dev/null
-                    ;;
-                esac
 
                 if [[ -n "${shell_filepath:-}" ]] && [[ "$PATH" != *"$user_bin_dirpath"* ]]; then
                     printf '%b%s%b not found in %bPATH%b. Do you want to add it to %b%s%b (%b%s%b)? [%bY%b/%bn%b] ' "$BLUE" "$user_bin_dirpath" "$RESET" "$CYAN" "$RESET" "$MAGENTA" "$default_shell" "$RESET" "$BOLD" "$shell_filepath" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
@@ -240,7 +240,14 @@ Option: ' \
                     fi
                 fi
 
-                [[ "${is_added_to_shell:-}" == true ]] && [[ "$default_shell" != "sh" ]] && $SHELL -c ". \"$shell_filepath\"" || :
+
+                if [[ "${is_added_to_shell:-}" == true ]]; then
+                    if [[ "$shell_filepath" == "$HOME/.profile" ]]; then
+                        printf 'A shell restart may be needed\n'
+                    else
+                        printf 'You may need to reopen your terminal\n'
+                    fi
+                fi
 
                 _copy_from_root "pw-loudcomp" "$user_bin_dirpath/pw-loudcomp"
                 chmod +x "$user_bin_dirpath/pw-loudcomp" # not needed, but just in case
@@ -301,7 +308,7 @@ Option: ' \
                     if [[ -e "$data_dirpath/.skip_${completion_method}_completion" ]]; then
                         printf '[%bSkipped%b] shell completion for %b%s%b, already enabled\n' "$BLUE" "$RESET" "$YELLOW" "$completion_method" "$RESET"
                     else
-                        printf 'Do you want to enable/update completions for %b%s%b? [%bY%b/%bn%b] ' "$YELLOW" "$completion_method" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
+                        printf 'Do you want to enable completions for %b%s%b? [%bY%b/%bn%b] ' "$YELLOW" "$completion_method" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
                         read -r answer
 
                         if [[ "$answer" =~ ^[Nn]$ ]]; then
@@ -309,25 +316,21 @@ Option: ' \
                         else
                             case "$completion_method" in
                                 "bash-completion")
-                                    [[ ! -d "$bash_completion_scripts_dirpath" ]] && mkdir -p "$bash_completion_scripts_dirpath"
-                                    printf 'source <(pw-loudcomp _bash_completion)\n' > "$bash_completion_scripts_dirpath/pw-loudcomp.bash"
+                                    [[ ! -d "$bash_completion_dirpath" ]] && mkdir -p "$bash_completion_dirpath"
+                                    printf 'source <(pw-loudcomp _bash_completion)\n' > "$bash_completion_dirpath/pw-loudcomp.bash"
                                 ;;
                                 "bash")
                                     [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
                                     printf 'source <(pw-loudcomp _bash_completion)\n' >> "$shell_filepath"
                                 ;;
                                 "oh-my-zsh")
-                                    [[ ! -d "$omz_completion_scripts_dirpath" ]] && mkdir -p "$omz_completion_scripts_dirpath"
-                                    [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
-                                    printf '%s\n' \
-                                        'typeset -a plugins' \
-                                        'plugins+=(pw-loudcomp)' \
-                                    >> "$shell_filepath"
-                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$omz_completion_scripts_dirpath/_pw-loudcomp"
+                                    [[ ! -d "$omz_plugin_dirpath" ]] && mkdir -p "$omz_plugin_dirpath"
+                                    printf 'source <(pw-loudcomp _zsh_completion)\n' > "$omz_plugin_dirpath/pw-loudcomp.plugin.zsh"
+                                    zsh -c 'source "$HOME/.zshrc"; omz plugin enable pw-loudcomp'
                                     rm -f ~/.zcompdump*
                                 ;;
                                 "zsh")
-                                    [[ ! -d "$zsh_completion_scripts_dirpath" ]] && mkdir -p "$zsh_completion_scripts_dirpath"
+                                    [[ ! -d "$zsh_completion_dirpath" ]] && mkdir -p "$zsh_completion_dirpath"
                                     [[ "${is_added_to_shell:-}" != true ]] && printf '\n# These lines have been added by pw-loudcomp installer\n' >> "$shell_filepath"
                                     # shellcheck disable=SC2016
                                     printf '%s\n' \
@@ -335,11 +338,11 @@ Option: ' \
                                         'autoload -Uz compinit' \
                                         'compinit' \
                                     >> "$shell_filepath"
-                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$zsh_completion_scripts_dirpath/_pw-loudcomp"
+                                    "$installer_root_dirpath/pw-loudcomp" _zsh_completion > "$zsh_completion_dirpath/_pw-loudcomp"
                                 ;;
                                 "fish")
-                                    [[ ! -d "$fish_completion_scripts_dirpath" ]] && mkdir -p "$fish_completion_scripts_dirpath"
-                                    printf 'source (pw-loudcomp _fish_completion | psub)\n' > "$fish_completion_scripts_dirpath/pw-loudcomp.fish"
+                                    [[ ! -d "$fish_completion_dirpath" ]] && mkdir -p "$fish_completion_dirpath"
+                                    printf 'source (pw-loudcomp _fish_completion | psub)\n' > "$fish_completion_dirpath/pw-loudcomp.fish"
                                 ;;
                             esac
 
@@ -352,27 +355,68 @@ Option: ' \
                 return 0
             ;;
             "u")
-                systemctl --user is-active pw-loudcompd.service      --quiet && systemctl --user stop pw-loudcompd.service
-                systemctl --user is-active pw-loudcomp-socket.socket --quiet && systemctl --user stop pw-loudcomp-socket.socket
-
-                systemctl --user is-enabled pw-loudcompd.service      --quiet && systemctl --user disable pw-loudcompd.service      &>/dev/null
-                systemctl --user is-enabled pw-loudcomp-socket.socket --quiet && systemctl --user disable pw-loudcomp-socket.socket &>/dev/null
-
-                _delete "$user_bin_dirpath/pw-loudcomp"
-                _delete "$man_page_dirpath/man1/pw-loudcomp.1"
-                _delete "$man_page_dirpath/man5/pw-loudcomp.5"
-
-                if [[ "$init_system" == "systemd" ]]; then
-                    _delete "$systemd_units_dirpath/pw-loudcompd.service"
-                    _delete "$systemd_units_dirpath/pw-loudcomp-socket@.service"
-                    _delete "$systemd_units_dirpath/pw-loudcomp-socket.socket"
-                fi
-
-                printf 'Do you want to also delete configuration files? [%by%b/%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
+                printf 'Are your sure you want to %buninstall%b %bpw-loudcomp%b? [%by%b/%bN%b] ' "$RED" "$RESET" "$BOLD" "$RESET" "$GREEN" "$RESET" "$RED" "$RESET"
                 read -r answer
-                if [[ "$answer" =~ ^[Yy]$ ]] ; then
-                    _delete "$config_dirpath/settings.env"
-                    _delete "$data_dirpath"
+
+                if [[ "$answer" =~ ^[Yy]$ ]]; then
+                    systemctl --user is-active pw-loudcompd.service      --quiet && systemctl --user stop pw-loudcompd.service
+                    systemctl --user is-active pw-loudcomp-socket.socket --quiet && systemctl --user stop pw-loudcomp-socket.socket
+
+                    systemctl --user is-enabled pw-loudcompd.service      --quiet && systemctl --user disable pw-loudcompd.service      &>/dev/null
+                    systemctl --user is-enabled pw-loudcomp-socket.socket --quiet && systemctl --user disable pw-loudcomp-socket.socket &>/dev/null
+
+                    _delete "$user_bin_dirpath/pw-loudcomp"
+                    _delete "$man_page_dirpath/man1/pw-loudcomp.1"
+                    _delete "$man_page_dirpath/man5/pw-loudcomp.5"
+
+                    if [[ "$init_system" == "systemd" ]]; then
+                        _delete "$systemd_units_dirpath/pw-loudcompd.service"
+                        _delete "$systemd_units_dirpath/pw-loudcomp-socket@.service"
+                        _delete "$systemd_units_dirpath/pw-loudcomp-socket.socket"
+                    fi
+
+                    for file in "$data_dirpath"/.*; do
+                        for completion_method in bash-completion bash oh-my-zsh zsh fish; do
+                            if [[ "$file" == "$data_dirpath/.skip_${completion_method}_completion" ]]; then
+                                rm "$file"
+
+                                case "$completion_method" in
+                                    "bash-completion")
+                                        _delete "$bash_completion_dirpath/pw-loudcomp.bash"
+                                    ;;
+                                    "bash")
+                                        shell_filepath_tmp=""
+                                        while IFS= read -r line || [[ -n "$line" ]]; do
+                                            if [[ "$line" != "source <(pw-loudcomp _bash_completion)" ]]; then
+                                                shell_filepath_tmp+="$line"$'\n'
+                                            fi
+                                        done < "$shell_filepath"
+                                        printf '%s' "$shell_filepath_tmp" > "$shell_filepath"
+                                    ;;
+                                    "oh-my-zsh")
+                                        zsh -c 'source "$HOME/.zshrc"; omz plugin disable pw-loudcomp'
+                                        _delete "$omz_plugin_dirpath/pw-loudcomp.plugin.zsh"
+                                        rm -f ~/.zcompdump*
+                                    ;;
+                                    "zsh")
+                                        _delete "$zsh_completion_dirpath/_pw-loudcomp"
+                                    ;;
+                                    "fish")
+                                        _delete "$fish_completion_dirpath/pw-loudcomp.fish"
+                                    ;;
+                                esac
+                            fi
+                        done
+                    done
+
+                    printf 'Do you want also to delete configuration files? [%by%b/%bN%b] ' "$GREEN" "$RESET" "$RED" "$RESET"
+                    read -r answer
+                    if [[ "$answer" =~ ^[Yy]$ ]] ; then
+                        _delete "$config_dirpath/settings.env"
+                        _delete "$data_dirpath"
+                    fi
+                else
+                    printf 'OK\n'
                 fi
 
                 return 0
