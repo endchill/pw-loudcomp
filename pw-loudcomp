@@ -1828,19 +1828,17 @@ _main() {
 
                                 config_filepath="$(realpath "$2")"
                                 config_dirpath="${config_filepath%/*}"
-
-                                shift 2
                             ;;
                             "q")
                                 quiet=true
-                                shift
                             ;;
                             "v")
                                 verbose=true
-                                shift
                             ;;
                         esac
                     done
+
+                    shift
                 else
                     _print_message "stderr" "Invalid argument" "unknown option '$1'"
                     printf '\n'
