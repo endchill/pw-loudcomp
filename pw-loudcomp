@@ -106,8 +106,9 @@ _help() {
         "    ${GREEN}set             ${YELLOW}<prop> <value>${RESET}  Directly sets a value for any LSP loudness compensation symbol parameter" \
         "" \
         "${BOLD}${RED}Options:${RESET}" \
-        "    ${GREEN}-c, --config    ${YELLOW}<filepath>${RESET}      Sets a custom config filepath" \
         "    ${GREEN}-h, --help${RESET}                      Displays this help message" \
+        "    ${GREEN}-c, --config    ${YELLOW}<filepath>${RESET}      Sets a custom config filepath" \
+        "    ${GREEN}-q, --quiet${RESET}                     Suppress non-error messages" \
         "    ${GREEN}-v, --verbose${RESET}                   Enables verbose logs" \
         "" \
         "${BOLD}${RED}Arguments:${RESET}" \
@@ -535,12 +536,12 @@ _bash_completion() {
         "        fi" \
         "    fi" \
         "    if [[ \"\$current_word\" == \"--\"* ]]; then" \
-        "        available_arguments+=( \"--help\" \"\$long_config\" \"--verbose\" )" \
+        "        available_arguments+=( \"--help\" \"\$long_config\" \"--quiet\" \"--verbose\" )" \
         "    elif [[ \"\$current_word\" == \"-\" ]]; then" \
-        "        available_arguments+=( \"-h\" \"\$short_config\" \"-v\" )" \
-        "        available_arguments+=( \"--help\" \"\$long_config\" \"--verbose\" )" \
+        "        available_arguments+=( \"-h\" \"\$short_config\" \"-q\" \"-v\" )" \
+        "        available_arguments+=( \"--help\" \"\$long_config\" \"--quiet\" \"--verbose\" )" \
         "    elif [[ \"\$current_word\" == \"-\"* ]]; then" \
-        "        available_arguments+=( \"-h\" \"\$short_config\" \"-v\" )" \
+        "        available_arguments+=( \"-h\" \"\$short_config\" \"-q\" \"-v\" )" \
         "    fi" \
         "    if [[ \"\$previous_word\" == \"-c\" ]] || [[ \"\$previous_word\" == \"--config\" ]]; then" \
         "        [[ \"\$current_word\" == \"=\" ]] && current_word=\"\";" \
@@ -580,6 +581,7 @@ _zsh_completion() {
         "    done" \
         "    options=(" \
         "        \"(- *)\"{-h,--help}\"[Displays this help message]\"" \
+        "        {-q,--quiet}\"[Suppress non-error messages]\"" \
         "        {-v,--verbose}\"[Enables verbose logs]\"" \
         "    )" \
         "    [[ \"\$disable_config\" == false ]] && options+=( \"(-c --config -h --help stop-daemon start-socket stop-socket _socket_handler reload set-input-gain set-volume set-mute set-curve-state set)\"{-c,--config}\"[Sets a custom config filepath]:config file:_files\" )" \
@@ -750,6 +752,7 @@ _fish_completion() {
         "complete -c \"pw-loudcomp\" -k -n \"__fish_seen_subcommand_from set-curve-state\" -a \"(__pw_loudcomp_complete_curve_toggle)\"" \
         "complete -c \"pw-loudcomp\" -k -n \"__pw_loudcomp_allow_config\" -s \"c\" -l \"config\" -d \"Sets a custom config filepath\" -r -a \"(__fish_complete_path (commandline -ct))\"" \
         "complete -c \"pw-loudcomp\" -k -s \"h\" -l \"help\"    -d \"Displays this help message\"" \
+        "complete -c \"pw-loudcomp\" -k -s \"q\" -l \"quiet\"   -d \"Suppress non-error messages\"" \
         "complete -c \"pw-loudcomp\" -k -s \"v\" -l \"verbose\" -d \"Enables verbose logs\""
 }
 
@@ -1021,7 +1024,7 @@ _start_socket() {
     # shellcheck disable=SC2154
     printf '%s\n' "$socket_PID" > "$runtime_dirpath/socket_pid"
 
-    _print_log "info" "socket is ${GREEN}running${RESET}"
+    [[ "${quiet:-}" != true ]] && _print_log "info" "socket is ${GREEN}running${RESET}"
 
     wait "$socket_PID"
 }
@@ -1609,7 +1612,7 @@ _start_daemon() {
 
     [[ "$init_system" == "systemd" ]] && systemd-notify --ready 2>/dev/null || :
 
-    _print_log "info" "daemon is ${GREEN}running${RESET}"
+    [[ "${quiet:-}" != true ]] && _print_log "info" "daemon is ${GREEN}running${RESET}"
 
 
     while read -r -u 3 cmd arg1 arg2; do
@@ -1704,7 +1707,7 @@ _main() {
                 shift
                 break
             ;;
-            "--help"|"--config"|"--verbose")
+            "--help"|"--config"|"--quiet"|"--verbose")
                 # converting long options to short options to have all logic in one place
                 short_option="${1:1:2}"
                 shift
@@ -1797,6 +1800,10 @@ _main() {
 
                                 shift 2
                             ;;
+                            "q")
+                                quiet=true
+                                shift
+                            ;;
                             "v")
                                 verbose=true
                                 shift
@@ -1840,7 +1847,7 @@ _main() {
             else
                 if [[ ! -f "$config_filepath" ]]; then
                     _create_config "$config_filepath"
-                    _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}$config_filepath${RESET}, edit config for the most accurate results"
+                    [[ "${quiet:-}" != true ]] && _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}$config_filepath${RESET}, edit config for the most accurate results"
                 fi
 
                 _start_daemon
@@ -1851,7 +1858,7 @@ _main() {
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 if [[ -t 0 ]] && [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
                     systemctl --user stop pw-loudcompd.service
-                    _print_message "stdout" "daemon has been stopped via systemd service"
+                    [[ "${quiet:-}" != true ]] && _print_message "stdout" "daemon has been stopped via systemd service"
                     return 0
                 else
                     coproc inotifywait { exec inotifywait -q -m -e delete "$runtime_dirpath"; }
@@ -1898,7 +1905,7 @@ _main() {
             if [[ "$init_system" == "systemd" ]]; then
                 if systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
                     systemctl --user stop pw-loudcomp-socket.socket
-                    _print_message "stdout" "socket has been stopped via systemd socket"
+                    [[ "${quiet:-}" != true ]] && _print_message "stdout" "socket has been stopped via systemd socket"
                     return 0
                 else
                     _print_message "stderr" "No such process" "cannot stop socket"
