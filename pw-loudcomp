@@ -1863,7 +1863,7 @@ _main() {
 
     # END
 
-    case "${operation:-}" in
+    case "$operation" in
         "start-daemon")
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
@@ -2093,12 +2093,6 @@ _main() {
         "create-config")
             _check_config
             return "$?"
-        ;;
-        *)
-            _print_message "stderr" "Invalid argument" "unspecified subcommand"
-            printf '\n'
-            _help "stderr"
-            return 2
         ;;
     esac
 }
