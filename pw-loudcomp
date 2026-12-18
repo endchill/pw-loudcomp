@@ -63,7 +63,6 @@ fi
 
 # END
 
-#TODO * fix changing input gain relatively (XX%{+|-})
 #TODO + add start-daemon-init
 #TODO + add file logging system
 #TODO + try optimizing _source()
@@ -865,7 +864,7 @@ _correct_input_gain() {
 
 # shellcheck disable=SC2329
 _set_input_gain() {
-    local previous_input_gain new_volume auto_adjust_trigger line
+    local previous_input_gain new_volume auto_adjust_trigger key corrected_input_gain line
 
     previous_input_gain="$applied_input_gain"
     applied_input_gain="$(_correct_input_gain "$1")"
@@ -892,13 +891,15 @@ _set_input_gain() {
         key="global_input_gain"
     fi
 
-    # key="$applied_input_gain"
+    local corrected_input_gain="$((applied_input_gain - (listening_volume - 83)))"
+    printf -v "$key" '%s' "$corrected_input_gain"
+
     settings_filepath_tmp=""
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" == "${key}="* ]]; then
             rest="${line#"${key}="}"
             value="${rest%%[[:space:]]*}"
-            line="${key}=${applied_input_gain}${rest#"$value"}"
+            line="${key}=${corrected_input_gain}${rest#"$value"}"
         fi
         settings_filepath_tmp+="$line"$'\n'
     done < "$config_filepath"
@@ -937,12 +938,14 @@ _set_volume() {
 
 # shellcheck disable=SC2329
 _set_relative_input_gain() {
-    local absolute_input_gain
+    local absolute_input_gain corrected_input_gain
+
+    corrected_input_gain="$(( applied_input_gain + (listening_volume - 83) ))"
 
     if [[ "$2" == "+" ]]; then
-        absolute_input_gain="$((global_input_gain+$1))"
+        absolute_input_gain="$((corrected_input_gain + 10#$1))"
     else
-        absolute_input_gain="$((global_input_gain-$1))"
+        absolute_input_gain="$((corrected_input_gain - 10#$1))"
     fi
 
     _set_input_gain "$absolute_input_gain"
