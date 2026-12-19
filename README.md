@@ -27,7 +27,7 @@ dnf install awk bash git inotify-tools lsp-plugins-lv2 pipewire pipewire-utils s
 pacman -S --needed awk bash git inotify-tools lsp-plugins-lv2 pipewire socat wireplumber
 ```
 
-Make sure you use Bash version 4.2+
+Make sure you use Bash version 4.4+
 
 Third, clone the repo and run the installer.
 
