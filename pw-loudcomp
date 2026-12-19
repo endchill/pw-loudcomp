@@ -117,7 +117,7 @@ _help() {
     >& "$file_descriptor"
 }
 
-# _print_message {stdout|stderr} <reason_message> [what_failed_message]
+# _print_message {stdout|stderr} <what_happened_message> [details_message]
 _print_message() {
     local file_descriptor stream_type what_failed reason
     local stream_type="$1" reason="$2" what_failed="${3:-}"
@@ -1746,7 +1746,7 @@ _main() {
             ;;
             "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1757,14 +1757,14 @@ _main() {
             ;;
             "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
                     printf '\n'
                     _help "stderr"
                     return 2
                 fi
 
                 if [[ -z "${2:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' value not specified"
+                    _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified"
                     _help "stderr"
                     return 2
                 fi
@@ -1775,7 +1775,7 @@ _main() {
             ;;
             "set")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}$operation${RESET}' and ${MAGENTA}'$1'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1783,9 +1783,9 @@ _main() {
 
                 if [[ -z "${3:-}" ]]; then
                     if [[ -z "${2:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' values not specified"
+                        _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified"
                     else
-                        _print_message "stderr" "Invalid argument" "command '${MAGENTA}$1${RESET}' second value not specified"
+                        _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' second argument not specified"
                     fi
 
                     printf '\n'
@@ -1815,14 +1815,14 @@ _main() {
                             ;;
                             "c")
                                 if [[ -z "${2:-}" ]]; then
-                                    _print_message "stderr" "Invalid argument" "option value not specified"
+                                    _print_message "stderr" "Invalid argument" "'${YELLOW}${1}${RESET}' argument not specified"
                                     printf '\n'
                                     _help "stderr"
                                     return 2
                                 fi
 
                                 if [[ -d "$2" ]]; then
-                                    _print_message "stderr" "Is a directory" "${BOLD}$2${RESET}"
+                                    _print_message "stderr" "Is a directory" "${BOLD}${2}${RESET}"
                                     return 2
                                 fi
 
