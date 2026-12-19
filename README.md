@@ -18,13 +18,13 @@ Second, you need to install the following dependencies.
 
 ```sh
 # For Debian/Ubuntu based distros
-apt install awk bash git inotify-tools lsp-plugins-lv2 pipewire pipewire-bin socat wireplumber
+apt install awk bash git inotify-tools jq lsp-plugins-lv2 pipewire pipewire-bin socat wireplumber
 
 # For Fedora based distros
-dnf install awk bash git inotify-tools lsp-plugins-lv2 pipewire pipewire-utils socat wireplumber
+dnf install awk bash git inotify-tools jq lsp-plugins-lv2 pipewire pipewire-utils socat wireplumber
 
 # For Arch based distros
-pacman -S --needed awk bash git inotify-tools lsp-plugins-lv2 pipewire socat wireplumber
+pacman -S --needed awk bash git inotify-tools jq lsp-plugins-lv2 pipewire socat wireplumber
 ```
 
 Make sure you use Bash version 4.4+
