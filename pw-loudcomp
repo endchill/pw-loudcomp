@@ -73,70 +73,52 @@ fi
 
 # BEGIN print functions
 
-# _help {stdout|stderr}
+# _help
 _help() {
-    local file_descriptor stream_type
-    local stream_type="$1"
-
-    if [[ "$stream_type" == "stdout" ]]; then
-        file_descriptor=1
-    elif [[ "$stream_type" == "stderr" ]]; then
-        file_descriptor=2
-    fi
-
     printf '%s\n' \
         "${BOLD}${RED}Usage:${RESET}" \
-        "    ${GREEN}${name} ${YELLOW}[options] <subcommand> [args]${RESET}" \
+        "    ${GREEN}${name} ${YELLOW}[options] <subcommand> [argument]${RESET}" \
         "" \
         "${BOLD}${RED}Subcommands:${RESET}" \
-        "    ${GREEN}start-daemon${RESET}                    Starts the daemon" \
-        "    ${GREEN}stop-daemon${RESET}                     Stops the daemon" \
-        "    ${GREEN}start-socket${RESET}                    Starts the socket" \
-        "    ${GREEN}stop-socket${RESET}                     Stops the socket" \
-        "    ${GREEN}reload${RESET}                          Reloads the configuration" \
-        "    ${GREEN}create-config${RESET}                   Creates a configuration file" \
+        "    ${GREEN}start-daemon${RESET}                       Starts the daemon" \
+        "    ${GREEN}stop-daemon${RESET}                        Stops the daemon" \
+        "    ${GREEN}start-socket${RESET}                       Starts the socket" \
+        "    ${GREEN}stop-socket${RESET}                        Stops the socket" \
+        "    ${GREEN}reload${RESET}                             Reloads the configuration" \
+        "    ${GREEN}create-config${RESET}                      Creates a configuration file" \
         "" \
-        "    ${GREEN}set-input-gain  ${YELLOW}<value>${RESET}         Sets an input gain value or increases or decreases it" \
-        "    ${GREEN}set-volume      ${YELLOW}<value>${RESET}         Sets a volume value or increases or decreases it" \
-        "    ${GREEN}set-mute        ${YELLOW}<state>${RESET}         Specifies whether to mute or unmute the output device" \
-        "    ${GREEN}set-curve-state ${YELLOW}<state>${RESET}         Specifies whether to enable or disable the correction curve" \
-        "    ${GREEN}set             ${YELLOW}<prop> <value>${RESET}  Directly sets a value for any LSP loudness compensation symbol parameter" \
+        "    ${GREEN}set-input-gain   ${YELLOW}<value>${RESET}           Sets an input gain value or increases or decreases it" \
+        "    ${GREEN}set-volume       ${YELLOW}<value>${RESET}           Sets a volume value or increases or decreases it" \
+        "    ${GREEN}set-mute         ${YELLOW}<state>${RESET}           Specifies whether to mute or unmute the output device" \
+        "    ${GREEN}set-curve-state  ${YELLOW}<state>${RESET}           Specifies whether to enable or disable the correction curve" \
+        "    ${GREEN}set              ${YELLOW}<prop> <value>${RESET}    Directly sets a value for any LSP loudness compensation symbol parameter" \
         "" \
         "${BOLD}${RED}Options:${RESET}" \
-        "    ${GREEN}-h, --help${RESET}                      Displays this help message" \
-        "    ${GREEN}-c, --config    ${YELLOW}<filepath>${RESET}      Sets a custom config filepath" \
-        "    ${GREEN}-q, --quiet${RESET}                     Suppress non-error messages, does not work on verbose messages" \
-        "    ${GREEN}-v, --verbose${RESET}                   Enables verbose logs" \
+        "    ${GREEN}-h, --help${RESET}                         Displays this help message" \
+        "    ${GREEN}-c, --config     ${YELLOW}<filepath>${RESET}        Sets a custom config filepath" \
+        "    ${GREEN}-q, --quiet${RESET}                        Suppress non-error messages, does not work on verbose messages" \
+        "    ${GREEN}-v, --verbose${RESET}                      Enables verbose logs" \
         "" \
         "${BOLD}${RED}Arguments:${RESET}" \
-        "    ${YELLOW}(+/-)2${RESET}                          Sets an exact value                         ${CYAN}(volume, input-gain)${RESET}" \
-        "    ${YELLOW}2%(+/-)${RESET}                         Increases or decreases the value relatively ${CYAN}(volume, input-gain)${RESET}" \
-        "    ${YELLOW}1/0/toggle${RESET}                      Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}" \
-    >& "$file_descriptor"
+        "    ${YELLOW}{+|-}2${RESET}                             Sets an exact value                         ${CYAN}(volume, input-gain)${RESET}" \
+        "    ${YELLOW}2%{+|-}${RESET}                            Increases or decreases the value relatively ${CYAN}(volume, input-gain)${RESET}" \
+        "    ${YELLOW}1|0|toggle${RESET}                         Sets a state                                ${CYAN}(set-mute, set-curve-state)${RESET}"
 }
 
-# _print_message {stdout|stderr} <what_happened_message> [details_message]
+# _print_message <what_happened_message> [details_message]
 _print_message() {
-    local file_descriptor stream_type what_failed reason
-    local stream_type="$1" reason="$2" what_failed="${3:-}"
-
-    if [[ "$stream_type" == "stdout" ]]; then
-        [[ "${quiet:-}" == true ]] && return
-        file_descriptor=1
-    elif [[ "$stream_type" == "stderr" ]]; then
-        file_descriptor=2
-    fi
+    local reason="$1" what_failed="${2:-}"
 
     if [[ -n "${what_failed:-}" ]]; then
-        printf '%b%s%b: %s: %s\n' "$BOLD" "$name" "$RESET" "$what_failed" "$reason" >& "$file_descriptor"
+        printf '%b%s%b: %s: %s\n' "$BOLD" "$name" "$RESET" "$what_failed" "$reason"
     else
-        printf '%b%s%b: %s\n' "$BOLD" "$name" "$RESET" "$reason" >& "$file_descriptor"
+        printf '%b%s%b: %s\n' "$BOLD" "$name" "$RESET" "$reason"
     fi
 }
 
 # _print_log {info|warn|error} <log_message>
 _print_log() {
-    local file_descriptor log_level_color message
+    local log_level_color file_descriptor
     local log_level="$1" message="$2"
 
     case "$log_level" in
@@ -219,17 +201,17 @@ _source() {
                 esac
 
                 if [[ "${is_valid_data_type:-}" != true ]]; then
-                    _print_log "warn" "$filepath: ${RED}invalid data type${RESET}, ${CYAN}${variable}${RESET} should be ${MAGENTA}$data_type${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
+                    _print_log "warn" "$filepath: ${RED}invalid data type${RESET}, ${CYAN}${variable}${RESET} should be ${MAGENTA}${data_type}${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
                     declare -g "$variable=${_defaults[$variable]}"
                     continue
                 fi
             else
-                _print_log "warn" "$filepath: ${RED}unset variable${RESET} ${CYAN}${variable}${RESET}, falling back to default value ${YELLOW}'${_defaults[$variable]}'${RESET}"
+                _print_log "warn" "$filepath: ${RED}unset variable${RESET} ${CYAN}${variable}${RESET}, falling back to default value '${YELLOW}${_defaults[$variable]}${RESET}'"
                 declare -g "$variable=${_defaults[$variable]}"
                 continue
             fi
 
-            _print_log "verbose" "$filepath: ${GRAY}source${RESET} variable ${CYAN}${variable}${RESET} with value ${YELLOW}$value${RESET}"
+            _print_log "verbose" "$filepath: ${GRAY}source${RESET} variable ${CYAN}${variable}${RESET} with value ${YELLOW}${value}${RESET}"
         done
     else
         _print_log "warn" "$filepath: ${RED}invalid environment file${RESET}, falling back to default values"
@@ -288,7 +270,7 @@ _check_sound() {
         if [[ "${FUNCNAME[1]}" == "_start_daemon" ]]; then
             _print_log "warn" "sox '${MAGENTA}play${RESET}' command not found, ${BOLD}no sound will play${RESET}"
         else
-            _print_message "stderr" "No sound will play" "sox '${MAGENTA}play${RESET}' command not found"
+            _print_message "No sound will play" "sox '${MAGENTA}play${RESET}' command not found" >&2
         fi
     fi
 }
@@ -786,7 +768,7 @@ _update_output_info() {
         else
             # shellcheck disable=SC2154
             if [[ "$output_device_fallback" == "none" ]]; then
-                _print_message "stderr" "No such device" "cannot find '${RED}${output_device}${RESET}'"
+                _print_message "No such device" "cannot find '${RED}${output_device}${RESET}'" >&2
                 return 1
             elif [[ "$output_device_fallback" == "auto" ]]; then
                 _update_output_info_auto "$wpctl_list"
@@ -795,7 +777,7 @@ _update_output_info() {
                     output_name="$output_device_fallback"
                     output_id="$(awk -v output_device_fallback="$output_device_fallback" '$2 == output_device_fallback {print $1}' <<< "$wpctl_list")"
                 else
-                    _print_message "stderr" "No such device" "cannot find fallback '${RED}${output_device_fallback}${RESET}'"
+                    _print_message "No such device" "cannot find fallback '${RED}${output_device_fallback}${RESET}'" >&2
                     return 1
                 fi
             fi
@@ -1683,7 +1665,7 @@ _main() {
 
     for builtin in "${builtins[@]}";do
         if ! enable -f "$builtin" "$builtin" 2>/dev/null && command -v "$builtin" &>/dev/null; then
-            _print_message "stderr" "Warning failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary"
+            _print_message "Warning failed to load '${GRAY}${builtin}${RESET}' builtin, falling back to '${MAGENTA}${builtin}${RESET}' binary" >&2
         fi
     done
 
@@ -1719,7 +1701,7 @@ _main() {
     #     init_system="freebsd_rc"
     else
         init_system="unsupported"
-        _print_message "stderr" "Warning unsupported init system, you are in your own managing it"
+        _print_message "Warning unsupported init system, you are in your own managing it" >&2
     fi
 
 
@@ -1745,9 +1727,9 @@ _main() {
             ;;
             "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
-                    printf '\n'
-                    _help "stderr"
+                    _print_message "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'" >&2
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 fi
 
@@ -1756,15 +1738,15 @@ _main() {
             ;;
             "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
-                    printf '\n'
-                    _help "stderr"
+                    _print_message "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'" >&2
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 fi
 
                 if [[ -z "${2:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified"
-                    _help "stderr"
+                    _print_message "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified" >&2
+                    _help >&2
                     return 2
                 fi
 
@@ -1774,21 +1756,21 @@ _main() {
             ;;
             "set")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
-                    printf '\n'
-                    _help "stderr"
+                    _print_message "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'" >&2
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 fi
 
                 if [[ -z "${3:-}" ]]; then
                     if [[ -z "${2:-}" ]]; then
-                        _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified"
+                        _print_message "Invalid argument" "'${MAGENTA}${1}${RESET}' arguments not specified" >&2
                     else
-                        _print_message "stderr" "Invalid argument" "'${MAGENTA}${1}${RESET}' second argument not specified"
+                        _print_message "Invalid argument" "'${MAGENTA}${1}${RESET}' second argument not specified" >&2
                     fi
 
-                    printf '\n'
-                    _help "stderr"
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 fi
 
@@ -1810,19 +1792,19 @@ _main() {
 
                     case "$option" in
                         "h")
-                            _help "stdout"
+                            _help
                             return 0
                         ;;
                         "c")
                             if [[ -z "${2:-}" ]]; then
-                                _print_message "stderr" "Invalid argument" "'${YELLOW}-${option}${RESET}' argument not specified"
-                                printf '\n'
-                                _help "stderr"
+                                _print_message "Invalid argument" "'${YELLOW}-${option}${RESET}' argument not specified" >&2
+                                printf '\n' >&2
+                                _help >&2
                                 return 2
                             fi
 
                             if [[ -d "$2" ]]; then
-                                _print_message "stderr" "Is a directory" "${BOLD}${2}${RESET}"
+                                _print_message "Is a directory" "${BOLD}${2}${RESET}" >&2
                                 return 2
                             fi
 
@@ -1836,9 +1818,9 @@ _main() {
                             verbose=true
                         ;;
                         *)
-                            _print_message "stderr" "Invalid argument" "unknown option '${RED}-${option}${RESET}'"
-                            printf '\n'
-                            _help "stderr"
+                            _print_message "Invalid argument" "unknown option '${RED}-${option}${RESET}'" >&2
+                            printf '\n' >&2
+                            _help >&2
                             return 2
                         ;;
                     esac
@@ -1847,15 +1829,15 @@ _main() {
                 shift
             ;;
             "")
-                _print_message "stderr" "Invalid argument" "subcommand not specified"
-                printf '\n'
-                _help "stderr"
+                _print_message "Invalid argument" "subcommand not specified" >&2
+                printf '\n' >&2
+                _help >&2
                 return 2
             ;;
             *)
-                _print_message "stderr" "Invalid argument" "unknown subcommand '$1'"
-                printf '\n'
-                _help "stderr"
+                _print_message "Invalid argument" "unknown subcommand '${RED}${1}${RESET}'" >&2
+                printf '\n' >&2
+                _help >&2
                 return 2
             ;;
         esac
@@ -1867,16 +1849,16 @@ _main() {
         "start-daemon")
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
-                    _print_message "stderr" "Daemon already running via systemd service" "cannot start daemon"
+                    _print_message "Daemon already running via systemd service" "cannot start daemon" >&2
                 else
-                    _print_message "stderr" "Daemon already running" "cannot start daemon"
+                    _print_message "Daemon already running" "cannot start daemon" >&2
                 fi
 
                 return 1
             else
                 if [[ ! -f "$config_filepath" ]]; then
                     _create_config "$config_filepath"
-                    _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}$config_filepath${RESET}, edit config for the most accurate results"
+                    _print_log "info" "${GREEN}created${RESET} default config on ${BOLD}${config_filepath}${RESET}, edit config for the most accurate results"
                 fi
 
                 _start_daemon
@@ -1887,7 +1869,7 @@ _main() {
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 if [[ -t 0 ]] && [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcompd.service &>/dev/null; then
                     systemctl --user stop pw-loudcompd.service
-                    _print_message "stdout" "daemon has been stopped via systemd service"
+                    _print_message "daemon has been stopped via systemd service"
                     return 0
                 else
                     coproc inotifywait { exec inotifywait -q -m -e delete "$runtime_dirpath"; }
@@ -1912,17 +1894,17 @@ _main() {
                     return 0
                 fi
             else
-                _print_message "stderr" "No such process" "cannot access daemon"
+                _print_message "No such process" "cannot access daemon" >&2
                 return 1
             fi
         ;;
         "start-socket")
             if [[ "$init_system" == "systemd" ]] && systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
-                _print_message "stderr" "Socket already running via systemd socket" "cannot start socket"
+                _print_message "Socket already running via systemd socket" "cannot start socket" >&2
                 return 1
             else
                 if [[ -S "$runtime_dirpath/state.sock" ]]; then
-                    _print_message "stderr" "Socket already running" "cannot start socket"
+                    _print_message "Socket already running" "cannot start socket" >&2
                     return 1
                 else
                     _start_socket
@@ -1934,10 +1916,10 @@ _main() {
             if [[ "$init_system" == "systemd" ]]; then
                 if systemctl --user is-active pw-loudcomp-socket.socket &>/dev/null; then
                     systemctl --user stop pw-loudcomp-socket.socket
-                    _print_message "stdout" "socket has been stopped via systemd socket"
+                    _print_message "socket has been stopped via systemd socket"
                     return 0
                 else
-                    _print_message "stderr" "No such process" "cannot stop socket"
+                    _print_message "No such process" "cannot stop socket" >&2
                     return 1
                 fi
             else
@@ -1945,7 +1927,7 @@ _main() {
                     _stop_socket
                     return 0
                 else
-                    _print_message "stderr" "No such process" "cannot stop socket"
+                    _print_message "No such process" "cannot stop socket" >&2
                     return 1
                 fi
             fi
@@ -1959,7 +1941,7 @@ _main() {
                 printf '_reload\n' > "$runtime_dirpath/command_handler"
                 return 0
             else
-                _print_message "stderr" "No such process" "cannot access daemon"
+                _print_message "No such process" "cannot access daemon" >&2
                 return 1
             fi
         ;;
@@ -1970,13 +1952,13 @@ _main() {
                 elif [[ "$set_value" =~ ^(-?[0-9]+)$ ]]; then
                     printf '_set_input_gain %s\n' "$set_value" > "$runtime_dirpath/command_handler"
                 else
-                    _print_message "stderr" "Invalid argument" "'${RED}$set_value${RESET}'"
-                    printf '\n'
-                    _help "stderr"
+                    _print_message "Invalid argument" "'${RED}${set_value}${RESET}'" >&2
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 fi
             else
-                _print_message "stderr" "No such process" "cannot access daemon"
+                _print_message "No such process" "cannot access daemon" >&2
                 return 1
             fi
         ;;
@@ -1986,7 +1968,7 @@ _main() {
                 # shellcheck disable=SC1090
                 source "$config_filepath"
             else
-                _print_message "stderr" "Unable to source $config_filepath"
+                _print_message "Unable to source '${BOLD}${config_filepath}${RESET}'" >&2
                 return 1
             fi
 
@@ -2004,7 +1986,7 @@ _main() {
                         play "/usr/share/sounds/$sound_theme/stereo/audio-volume-change.oga" 2>/dev/null &
                     fi
                 else
-                    _print_message "stderr" "No such process" "cannot access daemon"
+                    _print_message "No such process" "cannot access daemon" >&2
                     return 1
                 fi
             elif [[ "$set_value" =~ ^([0-9]*)(\.?[0-9]+)$ ]]; then
@@ -2019,13 +2001,13 @@ _main() {
                         play "/usr/share/sounds/$sound_theme/stereo/audio-volume-change.oga" 2>/dev/null &
                     fi
                 else
-                    _print_message "stderr" "No such process" "cannot access daemon"
+                    _print_message "No such process" "cannot access daemon" >&2
                     return 1
                 fi
             else
-                _print_message "stderr" "Invalid argument" "'${RED}$set_value${RESET}'"
-                printf '\n'
-                _help "stderr"
+                _print_message "Invalid argument" "'${RED}${set_value}${RESET}'" >&2
+                printf '\n' >&2
+                _help >&2
                 return 2
             fi
         ;;
@@ -2035,15 +2017,15 @@ _main() {
                 # shellcheck disable=SC1090
                 source "$config_filepath"
             else
-                _print_message "stderr" "Unable to source $config_filepath"
+                _print_message "Unable to source '${BOLD}${config_filepath}${RESET}'" >&2
                 return 1
             fi
 
             if [[ -f "$runtime_dirpath/$name.lock" ]] || [[ "${system_fallback:-}" == true ]]; then
                 if [[ ! "$set_value" =~ ^(1|0|toggle)$ ]]; then
-                    _print_message "stderr" "Invalid argument" "'${RED}$set_value${RESET}'"
-                    printf '\n'
-                    _help "stderr"
+                    _print_message "Invalid argument" "'${RED}$set_value${RESET}'" >&2
+                    printf '\n' >&2
+                    _help >&2
                     return 2
                 elif [[ -f "$runtime_dirpath/$name.lock" ]]; then
                     printf '_set_mute_state %s\n' "$set_value" > "$runtime_dirpath/command_handler"
@@ -2062,7 +2044,7 @@ _main() {
                     return 0
                 fi
             else
-                _print_message "stderr" "No such process" "cannot access daemon"
+                _print_message "No such process" "cannot access daemon" >&2
                 return 1
             fi
         ;;
@@ -2072,13 +2054,13 @@ _main() {
                     printf '_set_curve_state %s\n' "$set_value" > "$runtime_dirpath/command_handler"
                     return 0
                 else
-                    _print_message "stderr" "No such process" "cannot access daemon"
+                    _print_message "No such process" "cannot access daemon" >&2
                     return 1
                 fi
             else
-                _print_message "stderr" "Invalid argument" "'${RED}$set_value${RESET}'"
-                printf '\n'
-                _help "stderr"
+                _print_message "Invalid argument" "'${RED}${set_value}${RESET}'" >&2
+                printf '\n' >&2
+                _help >&2
                 return 2
             fi
         ;;
@@ -2086,7 +2068,7 @@ _main() {
             if [[ -f "$runtime_dirpath/$name.lock" ]]; then
                 printf 'set %s %s\n' "$set_first_value" "$set_second_value" > "$runtime_dirpath/command_handler"
             else
-                _print_message "stderr" "No such process" "cannot access daemon"
+                _print_message "No such process" "cannot access daemon" >&2
                 return 1
             fi
         ;;
@@ -2095,9 +2077,9 @@ _main() {
             return "$?"
         ;;
         "")
-            _print_message "stderr" "Invalid argument" "unspecified subcommand"
-            printf '\n'
-            _help "stderr"
+            _print_message "Invalid argument" "unspecified subcommand" >&2
+            printf '\n' >&2
+            _help >&2
             return 2
         ;;
     esac
