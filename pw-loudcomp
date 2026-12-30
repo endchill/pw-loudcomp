@@ -63,12 +63,10 @@ fi
 
 # END
 
-#TODO + add start-daemon-init
-#TODO + add file logging system
-#TODO + try optimizing _source()
-#TODO + add get-volume and get-input-gain
-#TODO + add deciBel mode to switch from integer percentage to float dBFS
-#TODO - make it reload when an audio device dis/connects
+#TODO * fix what even is in _reload_config
+#TODO + make it reload when an audio device dis/connects
+#TODO - try optimizing _source()
+#TODO - add deciBel mode to switch from integer percentage to float dBFS
 #TODO - add more comments
 
 # BEGIN functions
@@ -156,6 +154,7 @@ _print_log() {
             file_descriptor=2
         ;;
         "verbose")
+            [[ "${verbose:-}" != true ]] && return
             log_level_color="$GREEN"
             file_descriptor=2
         ;;
@@ -230,7 +229,7 @@ _source() {
                 continue
             fi
 
-            [[ "${verbose:-}" == true ]] && _print_log "verbose" "$filepath: ${GRAY}source${RESET} variable ${CYAN}${variable}${RESET} with value ${YELLOW}$value${RESET}"
+            _print_log "verbose" "$filepath: ${GRAY}source${RESET} variable ${CYAN}${variable}${RESET} with value ${YELLOW}$value${RESET}"
         done
     else
         _print_log "warn" "$filepath: ${RED}invalid environment file${RESET}, falling back to default values"
@@ -1648,11 +1647,11 @@ _start_daemon() {
 
     while read -r -u 3 cmd arg1 arg2; do
         if [[ -n "${arg2:-}" ]]; then
-            [[ "${verbose:-}" == true ]] && _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler with arguments ${YELLOW}${arg1} ${arg2}${RESET}"
+            _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler with arguments ${YELLOW}${arg1} ${arg2}${RESET}"
         elif [[ -n "${arg1:-}" ]]; then
-            [[ "${verbose:-}" == true ]] && _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler with argument ${YELLOW}${arg1}${RESET}"
+            _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler with argument ${YELLOW}${arg1}${RESET}"
         else
-            [[ "${verbose:-}" == true ]] && _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler"
+            _print_log "verbose" "received ${MAGENTA}${cmd}${RESET} from command_handler"
         fi
 
         case "$cmd" in
@@ -1746,7 +1745,7 @@ _main() {
             ;;
             "start-daemon"|"stop-daemon"|"start-socket"|"stop-socket"|"_socket_handler"|"reload"|"create-config")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1757,7 +1756,7 @@ _main() {
             ;;
             "set-input-gain"|"set-volume"|"set-mute"|"set-curve-state")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
                     printf '\n'
                     _help "stderr"
                     return 2
@@ -1775,7 +1774,7 @@ _main() {
             ;;
             "set")
                 if [[ -n "${operation:-}" ]]; then
-                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and ${MAGENTA}'${1}'${RESET}"
+                    _print_message "stderr" "Invalid argument" "cannot use '${MAGENTA}${operation}${RESET}' and '${MAGENTA}${1}${RESET}'"
                     printf '\n'
                     _help "stderr"
                     return 2
