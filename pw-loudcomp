@@ -1826,7 +1826,7 @@ _main() {
                                 return 2
                             fi
 
-3                            config_filepath="$(realpath "$2")"
+                            config_filepath="$(realpath "$2")"
                             config_dirpath="${config_filepath%/*}"
                         ;;
                         "q")
