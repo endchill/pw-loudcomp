@@ -1805,45 +1805,46 @@ _main() {
                 # processing short option/bundled options
                 options="${1#-}"
 
-                if (( ${#options} > 0 )); then
-                    for ((i=0; i < ${#options}; ++i)); do
-                        case "${options:i:1}" in
-                            "h")
-                                _help "stdout"
-                                return 0
-                            ;;
-                            "c")
-                                if [[ -z "${2:-}" ]]; then
-                                    _print_message "stderr" "Invalid argument" "'${YELLOW}${1}${RESET}' argument not specified"
-                                    printf '\n'
-                                    _help "stderr"
-                                    return 2
-                                fi
+                for ((i=0; i < ${#options}; ++i)); do
+                    option="${options:i:1}"
 
-                                if [[ -d "$2" ]]; then
-                                    _print_message "stderr" "Is a directory" "${BOLD}${2}${RESET}"
-                                    return 2
-                                fi
+                    case "$option" in
+                        "h")
+                            _help "stdout"
+                            return 0
+                        ;;
+                        "c")
+                            if [[ -z "${2:-}" ]]; then
+                                _print_message "stderr" "Invalid argument" "'${YELLOW}-${option}${RESET}' argument not specified"
+                                printf '\n'
+                                _help "stderr"
+                                return 2
+                            fi
 
-                                config_filepath="$(realpath "$2")"
-                                config_dirpath="${config_filepath%/*}"
-                            ;;
-                            "q")
-                                quiet=true
-                            ;;
-                            "v")
-                                verbose=true
-                            ;;
-                        esac
-                    done
+                            if [[ -d "$2" ]]; then
+                                _print_message "stderr" "Is a directory" "${BOLD}${2}${RESET}"
+                                return 2
+                            fi
 
-                    shift
-                else
-                    _print_message "stderr" "Invalid argument" "unknown option '$1'"
-                    printf '\n'
-                    _help "stderr"
-                    return 2
-                fi
+3                            config_filepath="$(realpath "$2")"
+                            config_dirpath="${config_filepath%/*}"
+                        ;;
+                        "q")
+                            quiet=true
+                        ;;
+                        "v")
+                            verbose=true
+                        ;;
+                        *)
+                            _print_message "stderr" "Invalid argument" "unknown option '${RED}-${option}${RESET}'"
+                            printf '\n'
+                            _help "stderr"
+                            return 2
+                        ;;
+                    esac
+                done
+
+                shift
             ;;
             "")
                 _print_message "stderr" "Invalid argument" "subcommand not specified"
